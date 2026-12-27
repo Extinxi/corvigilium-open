@@ -1,4 +1,5 @@
 """A terminal for the owner in the code workspace. Only the code window can reach it. Corvus and the agents never can."""
+import base64
 import os
 import shutil
 import subprocess
@@ -6,6 +7,8 @@ import threading
 from pathlib import Path
 
 KEEP = 400_000
+# The prompt tells the page, in marks that aren't shown, where each command begins and ends and whether it worked.
+MARKS = r"""$global:__own=$function:prompt;function global:prompt{$ok=$?;$n=$global:LASTEXITCODE;$e=[char]27;$b=[char]7;$t=& $global:__own;$global:LASTEXITCODE=$n;"$e]133;D;$(if($ok){0}else{1})$b$e]133;A$b$t$e]133;B$b"}"""
 
 
 class Terminal:
@@ -14,7 +17,7 @@ class Terminal:
         from winpty import PTY  # not PtyProcess: that one opens a port on the PC, and this app never does
         shell = shutil.which("pwsh") or shutil.which("powershell")
         self.process = PTY(wide, high)
-        self.process.spawn(shell, cmdline=" -NoLogo", cwd=str(folder), env="\0".join(f"{k}={v}" for k, v in os.environ.items()) + "\0")
+        self.process.spawn(shell, cmdline=" -NoLogo -NoExit -EncodedCommand " + base64.b64encode(MARKS.encode("utf-16-le")).decode(), cwd=str(folder), env="\0".join(f"{k}={v}" for k, v in os.environ.items()) + "\0")
         self.text, self.first = "", 0  # `first` is the place of the first letter that is still kept
         self.more = threading.Condition()
         threading.Thread(target=self._read, name="terminal", daemon=True).start()

@@ -83,6 +83,6 @@ Measured with `tools/try_groups.py` on 18 requests: 15 right before these rules,
 
 ## How it is written
 - **Python and Windows' own parts, not Rust.** Nearly all the waiting is for the model, and Ollama already runs that outside Python. Fixed commands answer in under 0.16 s in 11 of 12 tries.
-- **[three.js](https://threejs.org) for the shapes of dots**, drawn only while they are seen: about 1 ms for a picture.
+- **[three.js](https://threejs.org) for the logo and the universe**, drawn only while they are seen. The universe takes about 0.7 ms for a picture at 1920 x 1080 on a desktop graphics card.
 - **Tests use pretend folders, a pretend PC and scripted models.** They take about a minute and touch nothing of yours. Real models are measured apart, with the programs in `tools`.
 - **Orders are said in thousands of ways** to a pretend PC in `tools/try_sayings.py`. The idea is from [hassil](https://github.com/home-assistant/hassil) and [CheckList](https://github.com/marcotcr/checklist).

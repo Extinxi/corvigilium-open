@@ -190,10 +190,11 @@ class Bridge:
             raise ValueError("Save the open files in the code window first")
 
     @answers
-    def code_open(self):
+    def code_open(self, terminal: bool = False):
+        """The code window, or with `terminal` only its PowerShell. The page can open it, but never write in it."""
         if not self._code:
             raise ValueError("The code window can't be opened here")
-        self._code.open()
+        self._code.open(bool(terminal))
 
     @answers
     def window_do(self, what: str):

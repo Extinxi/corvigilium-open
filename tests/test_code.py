@@ -205,6 +205,15 @@ class WindowTest(unittest.TestCase):
             self.assertNotRegex(f.read_text("utf-8"), r"\bterminal\.Terminal|\bimport code\b|\bcode\.(?:push|commit|clone)\(")
         self.assertTrue(tools)
 
+    def test_explain_reads_only_the_chosen_lines(self):
+        seen = []
+        with mock.patch.object(code.orders, "model_for", return_value="ollama:test") as model:
+            got = code.explain(None, "\x1b[31mnosuch: not found\x1b[0m\n", lambda *a: seen.append(a) or {"wrong": "It isn't  installed", "fix": "Check the name", "command": None})
+            self.assertRaises(ValueError, code.explain, None, "  \n")
+        self.assertTrue(model.call_args.kwargs["local"])
+        self.assertEqual(seen[0][2], "The lines:\nnosuch: not found")
+        self.assertEqual(got, {"wrong": "It isn't installed", "fix": "Check the name", "command": ""})
+
     def test_a_terminal(self):
         try:
             import winpty  # noqa: F401
@@ -222,6 +231,13 @@ class WindowTest(unittest.TestCase):
                 t.write("echo ('=' + 'ab' + '=')\r")
                 sent = True
         self.assertIn("=ab=", out)
+        self.assertIn("\x1b]133;B", out)  # the prompt says where a command begins
+        t.write("nosuchcommand-ab\r")
+        while time.monotonic() < end and "133;D;1" not in out:
+            got = t.since(at, 0.2)
+            out, at = out + got["text"], got["at"]
+        self.assertIn("\x1b]133;D;0", out)
+        self.assertIn("\x1b]133;D;1", out)  # and that one failed
         t.close()
         end = time.monotonic() + 3
         while t.process.isalive() and time.monotonic() < end:

@@ -23,6 +23,7 @@ ANSWERS = re.compile(r"^(?:yes|yeah|yep|yup|no|nope)[, ]*(?:it is|it was|it isn'
 ON_WEB = re.compile(r"\b(?:on|in|inside|from|at|to|with)(?: of)?(?: my| the| a)? (?:git ?hub|web ?browser|browser|zen|internet|web|web ?site)\b|\b(?:git ?hub|web ?site|web ?page)\b", re.I)
 OPENS = re.compile(r"\b(?:open|show|see|go (?:in)?to|bring up|pull up|visit)\b", re.I)
 WEB_ONE = re.compile(r"\b(?:web|browser|web ?browser|online|internet) (?:version|one|page)\b|\b(?:the|its) web ?(?:site|page)\b", re.I)  # "open the web version", just after the project itself
+TERMINAL = re.compile(r"(?:(?:please|ok|okay|hey|corvus|now)[, ]+)*(?:(?:can|could|will|would) you )?(?:please )?(?:open|show|start|launch|bring up|pull up|run)(?: me)?(?: up)? (?:the |my |our |your |a |an )?(?:own |built[- ]?in |in[- ]?house |new )?(?:power ?shell|terminal|command line)(?: (?:window|replica|version))?(?: (?:in|inside|in side|within)(?: of)? (?:corvus|corvigilium|yourself|the app|here|you))?(?: (?:for me|please|now))*", re.I)
 MORE = re.compile(r"\b(?:issues?|pull requests?|commits?|branch|branches|folder|file|code|in vs|and (?:then )?(?!open|show|see)\w+ (?:it|the|my))\b", re.I)
 
 
@@ -53,7 +54,7 @@ class Plainly:
             return None  # another question is open, and this is its answer
         self.picked, self.asked = False, text  # these are the owner's own words, not a model's
         clean = " ".join(re.sub(r"\b(?:um+|uh+|er+m?)\b[, ]*", "", text, flags=re.I).split()).strip(" .!?")
-        return self._own_window(clean) or self._to_liner(clean) or self._on_the_web(clean) or self._out_of_calendar(clean)
+        return self._own_window(clean) or self._terminal(clean) or self._to_liner(clean) or self._on_the_web(clean) or self._out_of_calendar(clean)
 
     def _own_window(self, clean):
         from .route import Reply
@@ -62,6 +63,11 @@ class Plainly:
             if words.search(last) and not NOT_NOW.search(last):
                 return Reply(said, show={"window": what}, made=True)
         return None
+
+    def _terminal(self, clean):
+        """The PowerShell in the code window. "Windows PowerShell" is still the program. It is only opened: Corvus never writes in it."""
+        from .route import Reply
+        return Reply("PowerShell is open", show={"page": "terminal"}, made=True) if TERMINAL.fullmatch(clean) else None
 
     def _to_liner(self, clean):
         """"Goodbye by Someone inside of Liner": a song and a place, with the word "play" lost on the way."""

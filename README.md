@@ -13,6 +13,12 @@ An assistant that lives on your own Windows PC. You talk or write to **Corvus**.
 
 It is one person's own tool, still being built. Expect rough edges.
 
+![The dashboard: the time, the logo made of dots, and the field to write in](docs/pictures/dashboard.png)
+
+![The universe: subjects as galaxies, projects as glass planets on thin orbits, and agents as small bubbles round the logo](docs/pictures/universe.png)
+
+Both pictures show the invented example that comes with it.
+
 ## What it does
 
 - **Understands your own words.** Surely known commands run at once in code. Everything else goes to a model that works with a small set of tools until it is done, and code checks each step. The model is local, through Ollama.
@@ -20,12 +26,13 @@ It is one person's own tool, still being built. Expect rough edges.
 - **Remembers, and shows where from.** One search over facts, your talk, notes and chosen folders, by words and by meaning. When it finds nothing, it should say so.
 - **Sees the window in front when you ask**, can show you where to click, and can take over the mouse and keyboard. Moving the mouse pauses it, and Esc twice ends it. Right in about four of five tasks, so watch it.
 - **Works on later.** Reminders, goals, research where each claim has a source, and quizzes from your notes.
-- **Has a code window** with files, search, Git, a terminal, and an agent's changes side by side.
+- **Has a code window** with files, search, Git, and an agent's changes side by side.
+- **Has PowerShell built in**, one button or "open PowerShell" away. It marks the command that failed, and a local model can explain why.
 - **Listens and speaks on the PC.** Hold a key to talk. Parakeet v2 writes what you said, Kokoro reads the answer aloud. No sound leaves the PC.
 - **Knows your vaults.** Plain Markdown folders, such as Obsidian vaults. One file, `VAULTS/vaults.json`, holds the one name, place and symbol of each project.
 - **Steers programs** through cards in `apps/cards.json`. Each command says how it checks its own result, and whether it needs a yes.
 - **Gives jobs to agents** with fixed rights (`agents/access.json`). A guard written in code decides, never a model. Their programs run in a closed box made by Windows itself.
-- **Shows it all in dots.** A dashboard with a living logo, and a universe where subjects are galaxies and projects are planets.
+- **Shows it as something alive.** A dashboard with a logo made of moving dots, and a smooth universe of glass planets, where subjects are galaxies and projects are planets.
 
 ## Start
 

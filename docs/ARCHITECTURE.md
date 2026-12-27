@@ -52,6 +52,6 @@ You say "ask the builder to ...". A card shows the goal, the limits and when it 
 
 ## The look
 
-`app.js` gets one list from the bridge and fills the dashboard and the universe with it. Nothing on the screen is invented: a moon is a real thing to do, and a light around a planet is a job that is running. Only the dust and the far stars are decoration.
+`app.js` gets one list from the bridge and fills the dashboard and the universe with it. Nothing on the screen is invented: a moon is a real thing to do, and a light around a planet is a job that is running. Only the soft light of the galaxies is decoration.
 
-All shapes are clouds of dots drawn by small shaders. In the universe, orbits are ellipses with their middle in a focal point, each in its own tilted plane, and the nearer ones go faster. The scene is loaded the first time it is opened and drawn only while it is open.
+The logo on the dashboard is a cloud of dots, because it moves with the voice. The universe has no dots: each planet is a ball of dark glass with fine lines, worked out for every pixel by a small shader, so it stays sharp at any size. Point at one and it turns into a round button with its symbol. A ring means there is more inside. In the universe, orbits are ellipses with their middle in a focal point, each in its own tilted plane, and the nearer ones go faster. The scene is loaded the first time it is opened and drawn only while it is open.

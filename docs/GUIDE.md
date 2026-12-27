@@ -76,7 +76,14 @@ Once a week, while you are away, it compares facts and notes that are about the 
 
 ## The two views
 - **The dashboard**: the day, what waits for you, and who is working.
-- **The universe**: scroll down, or say "open the universe". Subjects are galaxies and projects are planets. Point at one to see its symbol, and click to open it. A moon is a real thing to do.
+- **The universe**: scroll down, or say "open the universe". Subjects are galaxies and projects are planets. Point at one to see its symbol, and click to open it. A ring means there is more inside. A moon is a real thing to do. The small bubbles are the agents.
+
+## PowerShell
+Press "PowerShell" on the dashboard, or say "open PowerShell". It opens in the app. "Open Windows PowerShell" opens the program instead.
+- A red line marks a command that failed. Ctrl+Up and Ctrl+Down go from command to command.
+- "Copy the last answer" copies what the last command wrote.
+- "Explain" sends the lines you have marked, or the last command that failed, to a model on this PC. It runs nothing.
+- Corvus and the agents can't write in it.
 
 If 3D doesn't work on your PC, it opens a plain page with the same functions.
 

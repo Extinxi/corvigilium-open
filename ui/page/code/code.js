@@ -123,8 +123,8 @@ const check = does(async () => { const at = S.project, p = await ask('problems',
 // --- under: the terminal and the problems ---
 function low(which) {
   if (which !== undefined) S.low = S.low === which ? null : which;
-  $('low').hidden = !S.low; const n = S.problems.length;
-  $('lowbar').replaceChildren(...['terminal', 'problems'].map(k => btn(k === 'terminal' ? 'Terminal' : `Problems${n ? ` ${n}` : ''}`, () => { S.low = k; low(); }, { 'aria-pressed': String(S.low === k) })), S.low === 'terminal' && S.term ? btn('Restart it', () => { endTerm(); low(); }) : '', btn('Close', () => low(null), { class: 'end' }));
+  $('low').hidden = !S.low; if (!S.low) document.body.classList.remove('wide'); const n = S.problems.length;
+  $('lowbar').replaceChildren(...['terminal', 'problems'].map(k => btn(k === 'terminal' ? 'Terminal' : `Problems${n ? ` ${n}` : ''}`, () => { S.low = k; low(); }, { 'aria-pressed': String(S.low === k) })), ...(S.low === 'terminal' && S.term ? termButtons() : []), btn('Close', () => low(null), { class: 'end' }));
   if (S.low === 'problems') $('lowview').replaceChildren(...(n ? S.problems.map(p => btn([el('span', {}, p.text), el('span', { class: 'dim' }, `${p.path}, line ${p.line}`)], () => open(p.path, p.line), { class: 'row' })) : [el('p', { class: 'dim' }, 'No problems found. Python, JSON, TOML and YAML are checked')]));
   if (S.low === 'terminal') { if (S.term) { if (!$('lowview').contains(S.term.place)) $('lowview').replaceChildren(S.term.place); S.term.t.fit(); S.term.t.term.focus(); } else startTerm(); }
 }
@@ -133,8 +133,36 @@ const startTerm = does(async () => {
   me.t = P.terminal(place, text => { if (me.id) line = line.then(() => ask('term_write', me.id, text)).catch(() => {}); }, (w, h) => me.id && ask('term_size', me.id, w, h).catch(() => {}));
   try { me.id = await ask('term_open', S.project, me.t.term.cols, me.t.term.rows); } catch (e) { S.term = null; throw e; }
   me.t.term.focus(); low();
-  while (S.term === me) { const r = await ask('term_since', me.id, me.at); if (S.term !== me) return; if (r.text) me.t.term.write(r.text); me.at = r.at; if (!r.alive) { endTerm(); if (S.low === 'terminal') low('terminal'); return; } }
+  follow(me); while (S.term === me) { const r = await ask('term_since', me.id, me.at); if (S.term !== me) return; if (r.text) me.t.term.write(r.text); me.at = r.at; if (!r.alive) { endTerm(); if (S.low === 'terminal') low('terminal'); return; } }
 });
+// Marks from the prompt (apps/terminal.py): where each command begins and ends, and whether it worked.
+function follow(me) {
+  const t = me.t.term; t.options.allowProposedApi = true; me.done = []; // for the red line at a command that failed
+  let from = null;
+  t.parser.registerOscHandler(133, words => {
+    const [kind, how] = words.split(';'), at = () => t.registerMarker(0);
+    if (kind === 'B') from = at();
+    else if (kind === 'D' && from) { const one = { from, to: at(), bad: how === '1' }; from = null; if (one.to?.line > one.from.line || one.bad) { me.done.push(one); if (one.bad) t.registerDecoration({ marker: one.from, width: 1 })?.onRender(e => e.classList.add('failed')); } setTimeout(() => S.low === 'terminal' && low()); }
+    return true;
+  });
+  t.attachCustomKeyEventHandler(e => { if (e.type === 'keydown' && e.ctrlKey && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); jump(e.key === 'ArrowUp' ? -1 : 1); return false; } return true; });
+}
+const lines = (a, b) => { const buffer = S.term.t.term.buffer.active, out = []; for (let i = a; i < b; i++) { const l = buffer.getLine(i); if (!l) continue; const text = l.translateToString(true); if (l.isWrapped && out.length) out[out.length - 1] += text; else out.push(text); } return out.join('\n').trim(); };
+const latest = () => S.term.done.filter(c => c.from.line >= 0 && c.to.line >= 0).at(-1);
+function jump(way) { const t = S.term.t.term, now = t.buffer.active.viewportY, all = S.term.done.map(c => c.from.line).filter(n => n >= 0), to = way < 0 ? all.filter(n => n < now).at(-1) : all.find(n => n > now); if (to !== undefined) t.scrollToLine(to); else if (way > 0) t.scrollToBottom(); }
+const chosen = () => S.term.t.term.getSelection().trim();
+function termButtons() {
+  const c = S.term.done && latest();
+  return [c && btn('Copy the last answer', does(async () => { await navigator.clipboard.writeText(lines(c.from.line + 1, c.to.line)); tell('Copied'); })),
+    btn('Explain', does(async e => {
+      const text = chosen() || (c?.bad ? lines(c.from.line, c.to.line) : ''); if (!text) return tell('Mark the lines you want explained first');
+      const b = e.target; b.disabled = true; tell('Reading the lines'); let r; try { r = await ask('explain', text); } finally { b.disabled = false; } tell('');
+      $('box').replaceChildren(el('h2', {}, 'What went wrong'), el('p', {}, r.wrong), el('p', {}, r.fix), r.command && el('pre', {}, r.command), el('p', { class: 'dim' }, 'From a model on this PC, so check it. Nothing was run.'), el('div', { class: 'buttons' }, r.command && btn('Copy the command', does(async () => { await navigator.clipboard.writeText(r.command); tell('Copied'); })), btn('Close', () => $('box').close()))); $('box').onclose = null; $('box').showModal();
+    }), { title: 'A model on this PC reads the lines you marked, or the last command that failed. Nothing else is sent' }),
+    btn('Restart it', () => { endTerm(); low(); }), btn(document.body.classList.contains('wide') ? 'Smaller' : 'Larger', () => wide(!document.body.classList.contains('wide')))].filter(Boolean);
+}
+function wide(on) { document.body.classList.toggle('wide', on); low(); }
+window.openTerminal = () => { S.low = 'terminal'; wide(true); };
 function endTerm() { const t = S.term; S.term = null; if (t) { if (t.id) ask('term_close', t.id).catch(() => {}); t.t.term.dispose(); } }
 
 // --- the palette ---
@@ -163,5 +191,5 @@ $('project').onchange = e => choose(e.target.value); $('branch').onclick = branc
 document.addEventListener('keydown', e => { if (!e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'k' || k === 'p') { e.preventDefault(); e.stopPropagation(); if (!$('box').open) palette(); } else if (k === 's') { e.preventDefault(); e.stopPropagation(); save(S.tab); } else if (k === 'w' && S.tab && !$('low').contains(e.target)) { e.preventDefault(); shut(S.tab); } else if (k === 'f' && e.shiftKey) { e.preventDefault(); S.side = 'search'; S.found = null; side(); } }, true);
 addEventListener('resize', () => S.low === 'terminal' && S.term?.t?.fit()); addEventListener('focus', () => S.project && git());
 let begun = false;
-async function begin() { if (begun) return; begun = true; S.projects = await ask('projects'); if (!S.projects.length) return tell('No project has a folder of code'); let was = null; try { was = localStorage.getItem('project'); } catch { } await choose(S.projects.some(p => p.id === was) ? was : S.projects[0].id); window.isReady = true; }
+async function begin() { if (begun) return; begun = true; S.projects = await ask('projects'); if (!S.projects.length) return tell('No project has a folder of code'); let was = null; try { was = localStorage.getItem('project'); } catch { } await choose(S.projects.some(p => p.id === was) ? was : S.projects[0].id); window.isReady = true; if (location.hash === '#terminal') openTerminal(); }
 window.addEventListener('pywebviewready', does(begin)); if (window.pywebview?.api) does(begin)();

@@ -34,7 +34,7 @@ def recycle(path):
 ui = CodeBridge(recycle, lambda name, e: print("PROBLEM", name, repr(e), file=sys.stderr))
 MODEL = "ollama:test"
 mock.patch.object(code.orders, "model_for", lambda *a, **k: MODEL).start()
-mock.patch("core.research.ask", lambda model, rules, words, form: {"steps": ["Set SPEED to 8 in src/player.py", "Run the tests"]}).start()
+mock.patch("core.research.ask", lambda model, rules, words, form: {"wrong": "PowerShell has no <b>command</b> with that name.", "fix": "Check how it is spelled.", "command": "Get-Command git", "steps": ["Set SPEED to 8 in src/player.py", "Run the tests"]}).start()
 for line in sys.stdin:
     number, name, args = json.loads(line)
     if name == "test_builder":  # as the builder would have done it

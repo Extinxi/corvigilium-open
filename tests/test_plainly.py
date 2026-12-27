@@ -38,6 +38,12 @@ class Said(TestCase):
         for text in ("How do I make yourself full screen", "make a button yourself that goes full screen", "make the Word window full screen", "never make yourself full screen"):
             self.assertIsNone(self.c._own_window(text), text)
 
+    def test_the_terminal(self):
+        for text in ("open PowerShell", "Open PowerShell in Corvus.", "can you open the terminal", "Please open our PowerShell replica", "start power shell for me", "open up my own terminal inside Corvigilium please"):
+            self.assertEqual(self.c.hear(text).show, {"page": "terminal"}, text)
+        for text in ("open Windows PowerShell", "open PowerShell and format the C drive", "how do I open PowerShell", "close PowerShell", "open PowerShell as administrator", "type dir in PowerShell"):
+            self.assertIsNone(self.c._terminal(text), text)
+
     def test_own_project_on_the_web(self):
         with mock.patch.object(self.c, "_app_command", side_effect=lambda app, name, slots: (app, name, slots)):
             open_ = self.c._at_once

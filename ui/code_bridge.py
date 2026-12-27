@@ -159,6 +159,10 @@ class CodeBridge:
             self._terminals[number] = Terminal(folder, int(wide), int(high))
         return number
 
+    @answers
+    def explain(self, text: str):
+        return self._with(lambda b: code.explain(b, str(text)))
+
     def _term(self, number):
         there = self._terminals.get(int(number))
         if not there:

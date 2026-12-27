@@ -129,17 +129,20 @@ class CodeWindow:
     def __init__(self, bridge, hidden=False):
         self.bridge, self.hidden, self.window, self.lock = bridge, hidden, None, threading.Lock()
 
-    def open(self):
+    def open(self, terminal=False):
         import webview
         with self.lock:
             if not self.window:
-                self.window = webview.create_window("Corvigilium code", (PAGES["dots"].parent / "code/index.html").as_uri(), js_api=self.bridge, width=1320, height=860, hidden=self.hidden,
+                self.window = webview.create_window("Corvigilium code", (PAGES["dots"].parent / "code/index.html").as_uri() + "#terminal" * terminal, js_api=self.bridge, width=1320, height=860, hidden=self.hidden,
                                                     min_size=(760, 480), text_select=True, background_color="#070708")
                 self.window.events.closing += self.closing
                 self.window.events.closed += self.closed
                 self.window.events.shown += self.dress
                 return
         self._post(self.front)
+        if terminal:
+            with suppress(Exception):
+                self.window.evaluate_js("openTerminal()")
 
     def front(self):
         from System.Windows.Forms import FormWindowState
@@ -542,6 +545,15 @@ def check(screen, running, report):
         while time.monotonic() < end and not (screen.code_window.window and screen.code_window.window.evaluate_js("window.isReady === true")):
             time.sleep(0.2)
         found["code"] = [round(time.monotonic() - begun, 1), screen.code_window.window.evaluate_js("document.querySelectorAll('#side .row').length + ' rows, ' + document.getElementById('state').textContent")]
+        ask = screen.code_window.window.evaluate_js
+        screen.code_window.open(terminal=True)
+        for number, words in enumerate(("one", "two")):  # the second one after a new size
+            while time.monotonic() < end and not ask("!!S.term?.done && lines(0, 40).trimEnd().endsWith('>')"):
+                time.sleep(0.2)
+            ask(f"wide({'true' if number else 'false'}); setTimeout(() => S.term.t.term.input('echo {words}-word\\r'), 400); 1")
+            while time.monotonic() < end and ask("S.term.done.length") <= number:
+                time.sleep(0.2)
+        found["terminal"] = ask("JSON.stringify(S.term.done.map(c => lines(c.from.line + 1, c.to.line)))")
         screen.code_window.window.destroy()
         time.sleep(1)
         found["code_closed"] = screen.code_window.window is None
