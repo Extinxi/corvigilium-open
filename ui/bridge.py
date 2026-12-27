@@ -61,6 +61,7 @@ class Bridge:
             engine.tell = self._tell_later
             self._corvus.eyes = engine.eyes
             engine.helper = helps.Helper(self._tell_quietly, self._moment)
+            engine.helper.deep = True
             engine.tasks = tasks.Runner(self._corvus, lambda text: self._tell_quietly(text, not self._moment().busy and not self._moment().away), lambda: engine.playing or engine.game())
             self._corvus.run_boxed, self._corvus.kill_box = engine.tools["run_boxed"], engine.tools["kill"]
         self._notify = lambda text: None     # app.py puts in the box by the clock
@@ -92,7 +93,7 @@ class Bridge:
         """In the talk without a sound. `loud` adds the box by the clock, and only core/helps.py decides that."""
         base = db.connect()
         try:
-            said.save(base, "corvus", text)
+            said.save(base, "corvus", text, secretly=calendar.names_private(base, text))
         finally:
             base.close()
         if loud:

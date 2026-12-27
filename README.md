@@ -2,7 +2,14 @@
 
 An assistant that lives on your own Windows PC. You talk or write to **Corvus**. It knows your projects and notes, keeps a calendar, opens and steers programs, and gives larger jobs to helper agents that never start before you say yes.
 
-**This is the open version**: the real code, without the author's notes, projects, names, settings or history. The folder `example` holds invented ones, so you can see it work.
+**This is a clean slate**: the real code, with nothing of the author's in it. No notes, no sorting, no taste. The first time you start it, it makes an empty vault for you and explains it in a note. From there you make it your own.
+
+## The idea in one minute
+
+- **Your notes are the memory.** They are plain text files in folders you own, and [Obsidian](https://obsidian.md) can open them. The app only keeps an index.
+- **A model on your PC does the thinking.** It gets your sentence, what the search found, and a small set of tools.
+- **Code decides what is allowed.** The model asks for a step, the code says yes, no, or "ask first", does it, and reads back whether it worked. A model can be fooled, so it never decides about rights.
+- **Nothing is claimed that didn't happen.** What it says it has done is held against a record of what was really done.
 
 It is one person's own tool, still being built. Expect rough edges.
 
@@ -28,6 +35,15 @@ You need Windows 11, Python 3.13 and [Ollama](https://ollama.com). A graphics ca
 py -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ollama pull qwen3.5:9b
+ollama pull embeddinggemma-2
+.venv\Scripts\python.exe app.py
+```
+
+It makes `Documents\Corvigilium` with an empty vault called "My notes". Say **"make me an Obsidian vault called Garden"** for another one, and "add a project called ..." for your first project.
+
+To look around first, with invented notes and projects:
+
+```powershell
 $env:CORVIGILIUM_MAIN = "$PWD\example"
 $env:CORVIGILIUM_DATA = "$PWD\example-data"
 .venv\Scripts\python.exe app.py
@@ -51,8 +67,8 @@ Voice, Claude and your own vaults: [docs/SETUP.md](docs/SETUP.md).
 ## Good to know
 
 - Windows only. The window, the voice key, the closed box and the app control use Windows' own parts.
-- It speaks and hears English only. Holidays are Norway's, and the time zone is `Europe/Oslo` (`ZONE` in `core/calendar.py` and `ui/page/app.js`).
-- The app cards fit the author's programs: Liner (music) and Zen Browser. Add your own in `apps/cards.json`.
+- It speaks and hears English only. The time zone is your PC's. Holidays are built in for Norway only; for another country, add a calendar file (.ics) with them.
+- Web pages open in your usual browser, and "pause" and "next" work with whatever plays in Windows. The cards for Liner (music) and Zen Browser in `apps/cards.json` are examples of how a program gets commands of its own.
 - It runs on local models. This copy has no Claude sign-in, because Anthropic doesn't let other developers offer one.
 
 Free for your own use. See [LICENSE.md](LICENSE.md) and [CREDITS.md](CREDITS.md).

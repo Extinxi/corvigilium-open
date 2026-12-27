@@ -38,6 +38,19 @@ def personal() -> dict[str, Path]:
     return {n: p for n, p in real.items() if not home.is_relative_to(p) and not any(c.is_relative_to(p) or p.is_relative_to(c) for c in closed)}
 
 
+def documents() -> Path:
+    """Where Windows says that Documents is. For the first start, before there is a main folder."""
+    custom = os.environ.get("CORVIGILIUM_PERSONAL")  # tests
+    if custom:
+        return Path(custom) / "Documents"
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+            return Path(os.path.expandvars(winreg.QueryValueEx(key, "Personal")[0]))
+    except (ImportError, OSError):
+        return Path.home() / "Documents"
+
+
 def main_dir() -> Path:
     """The main folder, read from settings.json in the data folder."""
     custom = os.environ.get("CORVIGILIUM_MAIN")

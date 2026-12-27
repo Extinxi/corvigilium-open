@@ -23,7 +23,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from core import better, db, engine, paths, record
+from core import better, db, engine, paths, record, starter
 from ui.bridge import Bridge
 
 TITLE = "Corvigilium"
@@ -326,6 +326,18 @@ def wait_for(process):
         kernel32.CloseHandle(ctypes.c_void_p(handle))
 
 
+def trace():
+    """When the program ends by a fault in its memory, this writes where each thread was. Only names of files and functions, no words."""
+    import faulthandler
+    place = paths.data_dir() / "faults.log"
+    with suppress(OSError, RuntimeError):
+        if place.exists() and place.stat().st_size > 300_000:
+            place.write_bytes(place.read_bytes()[-100_000:])
+        trace.file = place.open("a", encoding="utf-8")
+        print(f"\n--- started {time.strftime('%Y-%m-%d %H:%M:%S')}", file=trace.file, flush=True)
+        faulthandler.enable(trace.file, all_threads=True)
+
+
 def main(arguments):
     checking = arguments[:1] == ["--check"]
     if arguments[:1] == ["--after"]:
@@ -340,6 +352,7 @@ def main(arguments):
         kernel32 = ctypes.WinDLL("kernel32")
         kernel32.GetCurrentProcess.restype = ctypes.c_void_p
         kernel32.SetPriorityClass(ctypes.c_void_p(kernel32.GetCurrentProcess()), 0x8000)
+    made = starter.when_missing()
     screen = Screen()
     tools = {}
     with suppress(Exception):  # without a closed box the agents work, but start no programs
@@ -361,6 +374,7 @@ def main(arguments):
         if not hidden:
             come_back.set()
         return 0
+    trace()
     import webview
 
     from apps.run import Programs
@@ -447,6 +461,8 @@ def main(arguments):
         """What it was in the middle of when it last ended by a fault, and starting with Windows, which is on until it is turned off."""
         with suppress(Exception):
             base = db.connect()
+            if made:
+                bridge._tell_quietly(f"Hi, I'm Corvus. I made an empty vault for your notes in {made}. The note \"How this vault works\" says how it is sorted, and you can change it as you like")
             words = record.begun(base)
             if words:
                 bridge._tell_quietly(words, "--fault" in arguments)

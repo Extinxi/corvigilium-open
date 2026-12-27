@@ -130,9 +130,9 @@ class TalkTest(RouteWorld):
         self.assertEqual(FakeSession.sent, [])
 
     def test_the_last_thing_that_was_done(self):
-        self.say("add the gym to my calendar tomorrow at 6")
+        self.say("add the choir to my calendar tomorrow at 6")
         self.assertIn("The last thing I did", self.say("have you done it?").text)
-        self.assertIn("Gym", self.say("have you done it?").text)
+        self.assertIn("Choir", self.say("have you done it?").text)
 
     def test_a_promise_is_asked_again_and_then_the_text_is_there(self):
         r = self.say("Can you draft up a text for me to paste into Claude Code?", ("answer", "I am drafting the prompt for you now."), ("answer", TEXT))
@@ -161,8 +161,8 @@ class TalkTest(RouteWorld):
         self.assertEqual(self.say("what about snow", '{"action": "answer", "text": "It is cold."}').text, "It is cold.")
 
     def test_what_a_command_did_is_not_touched(self):
-        r = self.say("could you see to it that the gym is in there on Friday at 6, put it in", ("calendar", {"do": "add", "title": "Gym", "day": "2030-01-01"}), ("answer", "I put the gym in your calendar"), ("answer", "I put the gym in your calendar"))
-        self.assertEqual(r.text, "I put the gym in your calendar")
+        r = self.say("could you see to it that the choir is in there on Friday at 6, put it in", ("calendar", {"do": "add", "title": "Choir", "day": "2030-01-01"}), ("answer", "I put the choir in your calendar"), ("answer", "I put the choir in your calendar"))
+        self.assertEqual(r.text, "I put the choir in your calendar")
 
     def test_where_an_answer_comes_from(self):
         self.note("School", "Math.md", "The test about fractions is on Friday in room twelve")
@@ -218,7 +218,7 @@ class TalkTest(RouteWorld):
         self.assertTrue(truth.check("I'll write the answer and get back to you.", set(), truth.draft(ask))[1])
 
     def test_a_time_in_words(self):
-        self.assertEqual(truth.made_up("do i have time for the gym at five", "Yes, you are free at 17:00", ""), [])
+        self.assertEqual(truth.made_up("do i have time for the choir at five", "Yes, you are free at 17:00", ""), [])
 
     def test_sizes_may_be_added(self):
         given = "blender.exe 6.2 GB, zen.exe 2.9 GB"

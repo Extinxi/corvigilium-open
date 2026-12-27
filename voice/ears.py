@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import device
+
 ROOT = Path(__file__).resolve().parent.parent
 RATE = 16_000
 MODEL = "nemo-parakeet-tdt-0.6b-v2"  # English only
@@ -52,12 +54,13 @@ class Ears:
             if self._stream:
                 return
             self._parts, self._size = [], 0
-            stream = self.sound().InputStream(samplerate=RATE, channels=1, dtype="float32", callback=self._more)
-            try:
-                stream.start()
-            except BaseException:
-                stream.close()
-                raise
+            with device.ONE:
+                stream = self.sound().InputStream(samplerate=RATE, channels=1, dtype="float32", callback=self._more)
+                try:
+                    stream.start()
+                except BaseException:
+                    stream.close()
+                    raise
             self._stream = stream
 
     def _more(self, data, *_):
@@ -69,8 +72,9 @@ class Ears:
         with self._lock:
             stream, self._stream = self._stream, None
             if stream:
-                stream.stop()
-                stream.close()
+                with device.ONE:
+                    stream.stop()
+                    stream.close()
             sound = np.concatenate(self._parts) if self._parts else np.zeros(0, np.float32)
             self._parts, self._size = [], 0
             return sound

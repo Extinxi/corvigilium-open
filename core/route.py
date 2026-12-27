@@ -14,7 +14,7 @@ from apps.control import Control
 from models import catalog, claude, ollama
 from sources import notes as note_text
 
-from . import added, better, calendar, checkup, db, documents, english, free, guard, hands, helps, inbox, index, jobs, keep, log, manner, memory, orders, own, paths, private, recall, record, registry, research, said, screen, shared, skills, study, tasks, team, tools, truth, watchme, ways, when, works
+from . import added, better, calendar, checkup, clash, db, documents, english, figures, free, guard, hands, helps, inbox, index, jobs, keep, log, manner, memory, orders, own, paths, private, recall, record, registry, research, said, screen, shared, starter, skills, study, tasks, team, tools, topics, truth, watchme, ways, when, works
 from .plain import only_told
 
 YES = {"yes", "yes please", "yes do it", "do it", "go ahead"}
@@ -47,7 +47,7 @@ PUT = re.compile(r"(?:please )?(?:(?:add|put|write|enter|set up|schedule) (?P<x>
 ALARM = re.compile(r"(?:please )?(?:(?:set|make|create)(?: me)?(?: an?| the)? alarm|(?P<wake>wake me(?: up)?)) ?(?P<x>.+)", re.I)
 PLANS = re.compile(r"(?:what(?:'s| is) (?:on|happening|planned|in (?:my |the )?calendar)|what (?:do i have|am i doing|have i got)|do i have (?:anything|something|plans|any plans)"
                    r"|am i (?:free|busy)|(?:show(?: me)?|open) (?:my |the )?calendar)\b.*", re.I)
-# The same without the word "calendar": "add gym friday 6pm". The day decides, and nothing else may be named as the place for it.
+# The same without the word "calendar": "add choir friday 6pm". The day decides, and nothing else may be named as the place for it.
 NEW = re.compile(r"(?:please )?(?P<verb>add|put|schedule|create|make|book|plan|set up|new) (?P<x>.+)", re.I)
 ELSEWHERE = re.compile(r"\b(?:to|into|in|on) (?:\w+ ){0,4}?(?:lists?|playlists?|queue|cart|basket|inbox|notes?|folders?|files?|documents?|pages?|projects?|apps?|games?|code|websites?|chats?|agents?)\b|\b(?:timer|alarm)\b", re.I)
 ON_SCREEN = re.compile(r"\b(?:in|on|from) (?:this|that) (?:calendar|page|schedule|timetable|screen|window|picture|table|image)\b(?=\W*$)|\b(?:from|on) (?:the|my) screen\b(?=\W*(?:to my calendar\W*)?$)", re.I)
@@ -177,7 +177,7 @@ class Reply:
     steps: list[str] = field(default_factory=list)  # what the model did, to see why it answered so
 
 
-class Corvus(added.Added, keep.Keep, free.Free):
+class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Starter, free.Free):
     """One talk with the owner: takes each sentence, does or answers it, and remembers what "that" may point back to."""
     def __init__(self, db: sqlite3.Connection, programs, clock=time.monotonic, control=None):
         self.control = control or Control(programs)
@@ -230,7 +230,7 @@ class Corvus(added.Added, keep.Keep, free.Free):
         self.stopped = False
         if spoken and english.other_letters(text):  # heard wrong. Not kept, so no model takes up the language
             return Reply("I didn't catch that. Say it once more")
-        self.private = bool(private.MARK.search(text))
+        self.private = bool(private.MARK.search(text)) or calendar.names_private(self.db, text)
         self.number = said.save(self.db, "you", text, secretly=self.private)
         better.corrected(self.db, text, self.number)
         clock = time.monotonic()
@@ -240,7 +240,7 @@ class Corvus(added.Added, keep.Keep, free.Free):
         draft = truth.draft(text)
         if part:  # nothing is shown or spoken before it has been checked
             self.part = truth.Stream(lambda so_far: part(so_far) if free or english.is_english(so_far) else None, lambda: self.did, draft)
-        reply = self._manner(text) or self._with_files(text, claude) or (self._cloud(self._claude_model(), text) if claude else self._answer(text, spoken))
+        reply = self._manner(text) or self._topic(text) or self._figures(text) or self._vault(text) or self._new_project(text) or self._with_files(text, claude) or (self._cloud(self._claude_model(), text) if claude else self._answer(text, spoken))
         own = reply.by in (None, "command") or reply.made
         if not free and not own and not english.is_english(reply.text):
             reply.text = self._in_english(reply)
@@ -253,7 +253,7 @@ class Corvus(added.Added, keep.Keep, free.Free):
                 change = record.last_change(self.db)
                 record.write(self.db, reply.text.rstrip("."), why=text, day=change if change > before else 0, secretly=self.private)
         self._offer_promise(text, reply)
-        reply.number = said.save(self.db, "corvus", reply.text, None if reply.by == "command" else reply.by, secretly=self.private)
+        reply.number = said.save(self.db, "corvus", reply.text, None if reply.by == "command" else reply.by, secretly=self.private or calendar.names_private(self.db, reply.text))
         if not self.stopped:
             better.keep(self.db, self.number, reply, time.monotonic() - clock)
         return reply
@@ -729,6 +729,12 @@ class Corvus(added.Added, keep.Keep, free.Free):
             return Reply("Here they are", show={"page": "jobs"}, made=True)
         if m := better.TEST.fullmatch(clean):
             return self._test_model(m["x"])
+        if clash.ASKED.fullmatch(clean):
+            return Reply(clash.listed(self.db), made=True)
+        if clash.NOW.fullmatch(clean):
+            tell = getattr(self.control, "tell_later", None) or (lambda words: None)
+            begun = clash.weekly(db.connect, datetime.now(), lambda base, kind, key, words: tell(words), ask=True)
+            return Reply("I look through your notes now, and tell you when I'm done. It takes a few minutes, and I change nothing" if begun else "I'm looking already", made=True)
         if better.ASKED.fullmatch(clean):
             return Reply(better.spoken(self.db), made=True, show={"page": "better"})
         if (m := better.FIX.fullmatch(clean)) and (rows := better.groups(self.db)):
@@ -1732,7 +1738,9 @@ class Corvus(added.Added, keep.Keep, free.Free):
             else:
                 model = catalog.current(self.db)
         except catalog.NotAvailable as e:
-            return Reply(str(e))
+            if not (self.private or self.file_local):
+                return Reply(str(e))
+            model = {"where": "none"}  # what is private goes to any local one that is ready
         if model["where"] != "local" and (self.private or self.file_local):
             near = [m for m in catalog.everything(self.db)["models"] if m["where"] == "local" and m["ready"] and m.get("fits") is not False]
             if not near:
@@ -1803,7 +1811,7 @@ class Corvus(added.Added, keep.Keep, free.Free):
             before = "\n".join(f"{'The owner' if r['who'] == 'you' else 'Corvus'}: {r['text']}" for r in earlier)
             known = memory.as_text(self.db, private_too=False)
             news, warm["known"] = known if known != warm["known"] else "", known
-            message = f"({self._coming_up()}{works.last(self.db)}{' ' + news if news else ''})\n\n" + (f"Said since you last answered:\n{before}\n\nThe owner says now: " if before else "") + text
+            message = f"({self._coming_up(claude=True)}{works.last(self.db)}{' ' + news if news else ''})\n\n" + (f"Said since you last answered:\n{before}\n\nThe owner says now: " if before else "") + text
             if self.file_text:
                 message += f"\n\nThe owner added this:\n{self.file_text}"
                 box.outside = box.private = True
@@ -1918,11 +1926,14 @@ class Corvus(added.Added, keep.Keep, free.Free):
             lines.setdefault(" / ".join(registry.place(data, p)), []).append(f"{p['name']} ({', '.join(more)})")
         return "The owner's projects, sorted:\n" + "\n".join(f"{s}: {'; '.join(names)}" for s, names in lines.items())
 
-    def _coming_up(self):
+    def _coming_up(self, claude=False):
         day = date.today()
-        silent = registry.paused()
-        entries = [e for e in calendar.between(self.db, day, day + timedelta(30)) if e.get("project") not in silent][:8]
-        lines = [f"{date.fromisoformat(e['starts'][:10]):%A %d %B} {e['starts'][11:]} {e['title']}" for e in entries]
+        silent, first = registry.paused(), {}
+        for e in calendar.between(self.db, day, day + timedelta(30)):
+            if e.get("project") not in silent and not (claude and calendar.is_private(e)):
+                first.setdefault(e.get("uid") or (e["title"], e["starts"]), e)  # what repeats is said once
+        often = lambda e: next((f" (every {w})" for k, w in (("DAILY", "day"), ("WEEKLY", "week")) if k in str(e.get("repeats") or "")), "")
+        lines = [f"{date.fromisoformat(e['starts'][:10]):%A %d %B} {e['starts'][11:]} {e['title']}{often(e)}" for e in list(first.values())[:8]]
         return f"Today is {day:%A %d %B %Y}. In the calendar for the next 30 days: " + ("; ".join(lines) or "nothing") + "."
 
     def _before(self):

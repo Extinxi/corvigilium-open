@@ -76,6 +76,13 @@ def launch(path: str, arguments: list[str]) -> None:
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
 
 
+def browse(address: str) -> None:
+    """Opens a web address in the browser Windows uses. Nothing else than http and https gets through."""
+    if not address.startswith(("https://", "http://")) or any(c in address for c in " \r\n\t\"<>"):
+        raise ValueError("Only a web address can be opened this way")
+    os.startfile(address)
+
+
 def program_of(window: int) -> str:
     """The full path of the window's program, or empty when Windows won't say."""
     try:

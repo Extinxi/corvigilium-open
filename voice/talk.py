@@ -12,7 +12,7 @@ import numpy as np
 
 from core.english import is_english
 
-from . import ears, mouth, turn, words
+from . import device, ears, mouth, turn, words
 
 ENOUGH = re.compile(r"\b(?:stop|wait|quiet|enough|be quiet|shut up|hold on)\b", re.I)
 SHORTEST = 0.3  # seconds. A quick tap isn't talk
@@ -207,7 +207,7 @@ class Talk:
         done = self.turn.done if self.turn.there() else None
         pieces, near, looked = ears.Pieces(done), np.zeros(0, np.float32), 0.0
         try:
-            with self.ears.sound().InputStream(samplerate=ears.RATE, channels=1, dtype="float32", callback=more):
+            with device.opened(lambda: self.ears.sound().InputStream(samplerate=ears.RATE, channels=1, dtype="float32", callback=more)):
                 while not end.is_set():
                     try:
                         sound = heard.get(timeout=0.3)

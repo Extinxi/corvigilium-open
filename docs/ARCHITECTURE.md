@@ -17,6 +17,9 @@ One Python program with one window. The core decides, the window only shows and 
 | `core/free.py`, `core/loop.py`, `core/tools.py` | Requests in free words: one loop and one set of tools for every model | Do something a plain question didn't ask for |
 | `core/truth.py`, `core/record.py` | What is said about its own work, checked against the record, and undo | Take a model's word for it |
 | `core/recall.py`, `core/meaning.py`, `core/documents.py`, `core/said.py` | One search over facts, talk, notes and chosen folders | Change what it reads |
+| `core/starter.py` | The first vault, and more of them when asked | Change what is there already |
+| `core/topics.py` | Private topics: whole notes to a local model, a log with dates | Give any of it to Claude |
+| `core/clash.py`, `core/figures.py` | The weekly look for contradictions, and numbers from exported files | Change a note |
 | `core/private.py` | What is never kept, and what never goes to Claude | |
 | `core/screen.py`, `apps/sight.py`, `core/watchme.py` | What is in the window in front, and learning a task by watching | Look into password programs or private windows |
 | `core/takeover.py`, `apps/wheel.py`, `apps/overlay.py` | Mouse and keyboard, with the stop | Type passwords, use terminals or running games |

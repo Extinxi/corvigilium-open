@@ -23,11 +23,13 @@ Numbers are from one ordinary gaming PC and small tests.
 | "Set the oven to 200" was cut out as a false claim | The check took it for "I have set" | Only short sentences without a subject count as claims |
 | A question began a quiz, and the quiz took the next fourteen questions as answers | It held the word "ask me" | A quiz begins only when you ask to study, and a new question leaves it |
 | A model called a task stuck after it had finished it | It judged by one picture | It is asked once more, with what was done |
+| The right note was in front of the model, and it said it couldn't find the file | It had tools for searching, so it searched | Questions about private topics get the notes and no tools |
 
 ## Voice
 
 | Problem | Cause | Solution |
 | --- | --- | --- |
+| The app ended by itself twice in one night, both times while it spoke | Not proven. The microphone and the voice could open and close the sound device at the same moment, and the sound library doesn't guard against that | One at a time at the sound device, and `faults.log` names the place if it happens again |
 | Own names came out wrong, also as two words | The speech model doesn't know them | Names from the project list are matched by sound, also across two words, and never inside ordinary sentences |
 | Silence before a spoken answer | It waited for the whole text | It begins at the first natural pause while the rest is written |
 

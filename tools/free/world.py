@@ -137,7 +137,7 @@ class FreeWorld(World):
         self.pc = PC(self.home)
         self.window, self.media = Window(), Media()
         self.media.state = {"title": "Intro", "artist": "Juice WRLD", "playing": True}
-        for n, name in enumerate(("Late night", "Late drive", "Gym")):
+        for n, name in enumerate(("Late night", "Late drive", "Choir")):
             self.window.things["link"].append(Thing(name, f"#/library/playlist?id=L{n}"))
         self.corvus = route.Corvus(self.db, run.Programs(self.pc))
         self.corvus.control = Control(self.corvus.programs, self.media, lambda w: self.window, self.pc)

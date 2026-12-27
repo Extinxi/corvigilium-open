@@ -31,7 +31,7 @@ def piece(text: str, question: str, room: int) -> tuple[str, bool]:
 class Added:
     """A part of Corvus (core/route.py)."""
     file_ids: tuple = ()            # what came with the message now
-    file_text, file_local, file_long, no_claude = "", False, 0, False
+    file_text, file_local, file_long, no_claude, notes_only = "", False, 0, False, False
     _files_last: tuple = ((), 0.0)
 
     def add_file(self, name: str, content: bytes, local_only: bool = False) -> dict:

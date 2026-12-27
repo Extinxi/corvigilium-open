@@ -4,6 +4,7 @@ Times are the clock on the wall plus a zone, so a weekly lesson stays at ten whe
 School tests and hand-ins stay in their notes. Here they are read and changed there, never copied.
 """
 import json
+import os
 import re
 import sqlite3
 import uuid
@@ -17,7 +18,22 @@ from icalendar import Calendar, Event, vDatetime, vRecur
 from . import registry
 from .db import now
 
-ZONE = "Europe/Oslo"
+
+
+def _here() -> str:
+    """The time zone this PC is set to, such as Europe/Oslo."""
+    if os.environ.get("CORVIGILIUM_ZONE"):  # tests
+        return os.environ["CORVIGILIUM_ZONE"]
+    try:
+        from winrt.windows.globalization import Calendar as Clock
+        found = Clock().get_time_zone()
+        ZoneInfo(found)
+        return found
+    except Exception:
+        return "Europe/Oslo"
+
+
+ZONE = _here()
 FIELDS = ("title", "starts", "ends", "all_day", "zone", "repeats", "except_dates", "remind_minutes",
           "project", "place", "details", "source", "source_ref")
 NOTE_DATES = {"test": "date", "assignment": "due"}  # `date` in a hand-in is the day it was written
@@ -87,6 +103,20 @@ def undo_one(db: sqlite3.Connection, number: int) -> str:
     return (before or json.loads(row["after"]))["title"]
 
 
+PRIVATE = "Private"   # how `details` begins for an entry that Claude never gets
+
+
+def is_private(entry: dict) -> bool:
+    """Whether this entry belongs to a private topic."""
+    return str(entry.get("details") or "").startswith(PRIVATE)
+
+
+def names_private(db: sqlite3.Connection, text: str) -> bool:
+    """Whether a text has the title of a private entry in it, so that the text is private too."""
+    low = text.casefold()
+    return any(r["title"].casefold() in low for r in db.execute("SELECT DISTINCT title FROM calendar WHERE details LIKE ?", (f"{PRIVATE}%",)))
+
+
 def _own(db, uid):
     old = get(db, uid)
     if not old:
@@ -149,7 +179,7 @@ def _text(moment: datetime, all_day) -> str:
 # --- what is on -------------------------------------------------------------
 
 def between(db: sqlite3.Connection, first: date, last: date) -> list[dict]:
-    """Everything on these days, `last` included, in Oslo time and in order."""
+    """Everything on these days, `last` included, in this PC's time and in order."""
     found = []
     begin, end = datetime.combine(first, time.min), datetime.combine(last + timedelta(1), time.min)
     for row in db.execute("SELECT * FROM calendar"):
@@ -198,16 +228,18 @@ def reminders(db: sqlite3.Connection, moment: datetime | None = None) -> list[di
 
 
 def holidays(year: int) -> list[tuple[date, str]]:
-    """Public holidays in Norway."""
+    """Public holidays in Norway, when the PC is set to that time zone. For another country, add a calendar file with its holidays."""
+    if ZONE != "Europe/Oslo":
+        return []
     a, b, c = year % 19, year // 100, year % 100
     h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
     k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
     m = (a + 11 * h + 22 * k) // 451
     easter = date(year, (h + k - 7 * m + 114) // 31, (h + k - 7 * m + 114) % 31 + 1)
-    moving = ((-3, "Skjærtorsdag"), (-2, "Langfredag"), (0, "1. påskedag"), (1, "2. påskedag"),
-              (39, "Kristi himmelfartsdag"), (49, "1. pinsedag"), (50, "2. pinsedag"))
-    fixed = ((1, 1, "1. nyttårsdag"), (5, 1, "Arbeidernes dag"), (5, 17, "Grunnlovsdag"),
-             (12, 25, "1. juledag"), (12, 26, "2. juledag"))
+    moving = ((-3, "Maundy Thursday"), (-2, "Good Friday"), (0, "Easter Sunday"), (1, "Easter Monday"),
+              (39, "Ascension Day"), (49, "Whit Sunday"), (50, "Whit Monday"))
+    fixed = ((1, 1, "New Year's Day"), (5, 1, "Labour Day"), (5, 17, "Constitution Day"),
+             (12, 25, "Christmas Day"), (12, 26, "Boxing Day"))
     return sorted([(easter + timedelta(d), n) for d, n in moving] + [(date(year, mo, d), n) for mo, d, n in fixed])
 
 
@@ -322,7 +354,7 @@ def read_shared(db: sqlite3.Connection, ref: str, content: bytes) -> int:
         zone = ZONE
         if not all_day:
             key = getattr(start.tzinfo, "key", None)
-            if start.tzinfo and not key:  # UTC or a home-made zone: turn it into Oslo time
+            if start.tzinfo and not key:  # UTC or a home-made zone: turn it into this PC's time
                 start = start.astimezone(ZoneInfo(ZONE))
                 end = end and end.astimezone(ZoneInfo(ZONE))
             zone = key or ZONE

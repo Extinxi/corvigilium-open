@@ -429,7 +429,7 @@ class Free:
             return self.stopped or box.final is not None or self.clock() > end
         broken = False
         try:
-            words = loop.run(self.session, message, self.tool_list(), use, ended=ended, quiet=quiet, room=ROOM, timeout=90, max_tokens=2500)
+            words = loop.run(self.session, message, [] if self.notes_only else self.tool_list(), use, ended=ended, quiet=quiet, room=ROOM, timeout=90, max_tokens=2500)
         except RuntimeError as e:
             words, broken = "" if box.done else f"I couldn't do it. {e}", True
         except TimeoutError:
@@ -502,7 +502,7 @@ class Free:
     def _message(self, text, question, given=""):
         now = datetime.now(ZoneInfo(calendar.ZONE))
         ways = "\n".join(x for x in (skills.ready(text), "" if question else skills.suggest(self.db, text)) if x)
-        return (f"(It is {now:%H:%M}, {now:%Y-%m-%d}. {self._coming_up()}{works.last(self.db)})" + (f"\n{ways}" if ways else "") + (f"\n\n{given}" if given else "") + f"\n\n{text}"
+        return (f"(It is {now:%H:%M}, {now:%Y-%m-%d}. {self._coming_up(claude=bool(self._box and self._box.by.startswith('claude:')))}{works.last(self.db)})" + (f"\n{ways}" if ways else "") + (f"\n\n{given}" if given else "") + f"\n\n{text}"
                 + ("\n\n(Asked by voice. Begin with a short sentence, and use three at most.)" if self.spoken and not truth.DRAFT.search(text) else "")
                 + ("\n\n(This is a question. Look things up when it is about the owner's own files, notes, days or PC. Change nothing.)" if question else ""))
 

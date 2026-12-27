@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+os.environ.setdefault("CORVIGILIUM_ZONE", "Europe/Oslo")  # the days in the tests are counted there
 if not os.environ.get("CORVIGILIUM_PERSONAL"):
     _folder = tempfile.mkdtemp(prefix="corvigilium-tests-")
     for _name in ("Downloads", "Desktop", "Documents", "Pictures", "Music", "Videos"):

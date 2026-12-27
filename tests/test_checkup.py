@@ -4,7 +4,7 @@ from datetime import date
 from unittest import mock
 
 from core import calendar, checkup, jobs, registry
-from sources import github, posts, notes, projects
+from sources import github, notes, projects
 from tests.test_registry_index import World
 
 DAY = date(2027, 1, 11)
@@ -28,9 +28,6 @@ class CheckupTest(World):
             r = checkup.run(self.db, DAY)
         self.assertEqual(r["not_checked"], [{"source": "GitHub", "why": "GitHub didn't answer"}])
         self.assertEqual(len(checkup.read(self.db, date(2027, 1, 12))["not_checked"]), len(checkup.SOURCES))
-        with mock.patch.object(github, "get", side_effect=RuntimeError("x")):
-            (self.main / "VAULTS/Morning/Published/Posts").rmdir()
-            self.assertEqual(len(checkup.run(self.db, DAY)["not_checked"]), 2)
 
     def test_today_in_order_and_as_text(self):
         calendar.add(self.db, "Dentist", "2027-01-11T10:00")
@@ -44,8 +41,7 @@ class CheckupTest(World):
         jobs.finish(self.db, job, "ok", proof="a.txt is there")
         self.db.execute("UPDATE jobs SET ended='2027-01-11T01:00'")
         text = checkup.as_text(checkup.run(self.db, DAY))
-        self.assertEqual(text, "Nothing waits for you. Today 10:00, Dentist; A, next: Do the thing; 3 Shorts planned for today; "
-                               "Full days of Shorts are ready until 12 January; Most seen in its first week: P6, 106 views. Jobs: Tidy (done).")
+        self.assertEqual(text, "Nothing waits for you. Today 10:00, Dentist; A, next: Do the thing. Jobs: Tidy (done).")
 
     def test_backup(self):
         def git(*c):
@@ -79,10 +75,6 @@ class CheckupTest(World):
             facts = github.collect(None, DAY)
         self.assertEqual([(f.text, f.waits) for f in facts], [("A, open report: Broken", True),
                          ("A: the last automatic run on GitHub failed", True), ("A: 2 changes since yesterday", False)])
-
-    def test_empty_stock_is_shown(self):
-        self.post("P", "2027-01-11")
-        self.assertTrue(posts.collect(None, DAY)[1].waits)
 
     def test_broken_note_settings(self):
         self.assertEqual(notes.head("---\na: [\n---\n"), {})

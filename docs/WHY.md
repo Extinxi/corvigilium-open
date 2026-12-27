@@ -34,6 +34,9 @@ So long work is divided, but one part at a time, and short texts aren't divided 
 | Notes stay plain Markdown | You can read and change them with any program. The app only keeps an index |
 | Facts have a source, a date and a history | A changed fact must give the new answer, and "forget" must really remove it |
 | Code checks what the model says it did | A model once got 0 of 3 tasks and said all were done |
+| A private note is given whole, and the model gets no tools | With only pieces it missed the answer. With tools it went looking for a file with the note's name, though the text was in front of it. Afterwards twelve of twelve questions were right, in 1 to 5 s |
+| Contradictions are asked about twice, with the texts swapped, then once more whether both are about the very same thing. Both quotes must stand in the texts | Without the last question, the only find in real notes was a false alarm. With it, two of six real ones are missed, which is better than a list nobody trusts |
+| A new vault starts with six plain folders and a note about how it works | A sorting that fits one person rarely fits another. Everybody can change six folders |
 
 ## Seeing and using the screen
 

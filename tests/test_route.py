@@ -211,8 +211,8 @@ class RouteTest(RouteWorld):
     def test_many_ways_to_add_without_a_model(self):
         tomorrow, friday = date.today() + timedelta(1), date.today() + timedelta((4 - date.today().weekday()) % 7 or 7)
         for words, title, starts in (("add dentist to my calander tommorow at 10", "Dentist", f"{tomorrow}T10:00"),
-                                     ("add to my calender gym firday at 18:00", "Gym", f"{friday}T18:00"),
-                                     ("add gym friday 6pm", "Gym", f"{friday}T18:00"),
+                                     ("add to my calender choir firday at 18:00", "Choir", f"{friday}T18:00"),
+                                     ("add choir friday 6pm", "Choir", f"{friday}T18:00"),
                                      ("add project meeting on friday at 14", "Project meeting", f"{friday}T14:00"),
                                      ("create an event tomorrow at 5 called football", "Football", f"{tomorrow}T17:00"),
                                      ("make a calendar event for friday: math test", "Math test", str(friday)),
@@ -227,33 +227,33 @@ class RouteTest(RouteWorld):
         self.assertEqual(self.say("add something to my calendar").text, "What is it, and when?")
         self.assertEqual(self.say("dentist").text, "Which day?")
         self.assertIn("Dentist", self.say("friday at 10").text)
-        for words in ("add milk to the shopping list on friday", "add gym on friday and the dentist on tuesday", "make a plan for friday", "add it to my calendar"):
+        for words in ("add milk to the shopping list on friday", "add choir on friday and the dentist on tuesday", "make a plan for friday", "add it to my calendar"):
             self.assertIn("From the model", self.say(words, *[("answer", "I can't. From the model")] * 3).text, words)
 
     def test_a_model_can_use_the_calendar(self):
         friday = date.today() + timedelta((4 - date.today().weekday()) % 7 or 7)
-        self.say("Please help me plan, put the gym in there on Friday", ("calendar", {"do": "add", "title": "Gym", "day": str(friday)}), ("answer", "The gym is in"), ("answer", "The gym is in"))
-        self.say("What is a gym?", ("calendar", {"do": "remove", "title": "Gym"}), ("answer", "A place"))  # nobody asked for that
-        self.assertEqual(len([e for e in calendar.between(self.db, date.today(), date.today() + timedelta(9)) if e["title"] == "Gym"]), 1)
+        self.say("Please help me plan, put the choir in there on Friday", ("calendar", {"do": "add", "title": "Choir", "day": str(friday)}), ("answer", "The choir is in"), ("answer", "The choir is in"))
+        self.say("What is a choir?", ("calendar", {"do": "remove", "title": "Choir"}), ("answer", "A place"))  # nobody asked for that
+        self.assertEqual(len([e for e in calendar.between(self.db, date.today(), date.today() + timedelta(9)) if e["title"] == "Choir"]), 1)
 
     def test_a_model_cant_lose_the_time(self):
         """gemma4:12b left out "at 6" on 2026-12-26."""
         friday = date.today() + timedelta((4 - date.today().weekday()) % 7 or 7)
         wrong = str(friday + timedelta(1))
-        for asked, given, want in (("I'd like the gym in there on Friday at 6, put it in", {}, f"{friday}T18:00"), ("I'd like the gym in there on Friday at 6, put it in", {"time": "18:00"}, f"{friday}T18:00"),
-                                   ("I'd like the gym in there on Friday, put it in", {}, str(friday)), ("I'd like the gym in there on Friday at 6, put it in", {"day": wrong, "time": "18:00"}, f"{friday}T18:00"),
-                                   ("I'm home at 4 and eat at 6, put the gym in there on Friday", {}, str(friday))):
-            self.say(asked, ("calendar", {"do": "add", "title": "Gym", "day": str(friday), **given}), ("answer", "The gym is in"), ("answer", "The gym is in"))
-            self.assertEqual([e["starts"] for e in calendar.between(self.db, friday, friday) if e["title"] == "Gym"], [want], (asked, given))
+        for asked, given, want in (("I'd like the choir in there on Friday at 6, put it in", {}, f"{friday}T18:00"), ("I'd like the choir in there on Friday at 6, put it in", {"time": "18:00"}, f"{friday}T18:00"),
+                                   ("I'd like the choir in there on Friday, put it in", {}, str(friday)), ("I'd like the choir in there on Friday at 6, put it in", {"day": wrong, "time": "18:00"}, f"{friday}T18:00"),
+                                   ("I'm home at 4 and eat at 6, put the choir in there on Friday", {}, str(friday))):
+            self.say(asked, ("calendar", {"do": "add", "title": "Choir", "day": str(friday), **given}), ("answer", "The choir is in"), ("answer", "The choir is in"))
+            self.assertEqual([e["starts"] for e in calendar.between(self.db, friday, friday) if e["title"] == "Choir"], [want], (asked, given))
             self.say("undo")
-        for asked, given, want in (("Could you get the gym in there for me, on Friday from two to three", {}, (f"{friday}T14:00", f"{friday}T15:00", None)),
-                                   ("I have the gym every Friday at 6, can you get that in for me?", {"time": "18:00"}, (f"{friday}T18:00", None, "FREQ=WEEKLY"))):
-            self.say(asked, ("calendar", {"do": "add", "title": "Gym", "day": str(friday), **given}), ("answer", "The gym is in"), ("answer", "The gym is in"))
-            self.assertEqual(tuple(self.db.execute("SELECT starts, ends, repeats FROM calendar WHERE title='Gym'").fetchone()), want)
+        for asked, given, want in (("Could you get the choir in there for me, on Friday from two to three", {}, (f"{friday}T14:00", f"{friday}T15:00", None)),
+                                   ("I have the choir every Friday at 6, can you get that in for me?", {"time": "18:00"}, (f"{friday}T18:00", None, "FREQ=WEEKLY"))):
+            self.say(asked, ("calendar", {"do": "add", "title": "Choir", "day": str(friday), **given}), ("answer", "The choir is in"), ("answer", "The choir is in"))
+            self.assertEqual(tuple(self.db.execute("SELECT starts, ends, repeats FROM calendar WHERE title='Choir'").fetchone()), want)
             self.say("undo")
-        self.say("Put the gym in there on Friday at 6 and the dentist too", ("calendar", {"do": "add", "title": "Gym", "day": str(friday)}), ("calendar", {"do": "add", "title": "Dentist", "day": str(friday)}), ("answer", "Both are in"), ("answer", "Both are in"))
-        self.assertEqual([(e["title"], e["starts"]) for e in calendar.between(self.db, friday, friday) if e["title"] in ("Gym", "Dentist")],
-                         [("Dentist", str(friday)), ("Gym", f"{friday}T18:00")])  # the time isn't guessed for the second
+        self.say("Put the choir in there on Friday at 6 and the dentist too", ("calendar", {"do": "add", "title": "Choir", "day": str(friday)}), ("calendar", {"do": "add", "title": "Dentist", "day": str(friday)}), ("answer", "Both are in"), ("answer", "Both are in"))
+        self.assertEqual([(e["title"], e["starts"]) for e in calendar.between(self.db, friday, friday) if e["title"] in ("Choir", "Dentist")],
+                         [("Dentist", str(friday)), ("Choir", f"{friday}T18:00")])  # the time isn't guessed for the second
 
     def test_its_own_parts(self):
         self.corvus.app = lambda name, *a: None

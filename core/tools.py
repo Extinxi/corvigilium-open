@@ -704,12 +704,16 @@ class Toolbox:
 
     # --- days and notes ---
 
+    def _entries(self, first, last):
+        """The calendar as this model may see it: Claude doesn't get what belongs to a private topic."""
+        return [e for e in calendar.between(self.c.db, first, last) if not (self.by.startswith("claude:") and calendar.is_private(e))]
+
     def calendar(self, do, title="", day="", time="", end_time="", new_title="", to_day="", repeats="", remind_minutes=None):
         db, today = self.c.db, datetime.now(ZoneInfo(calendar.ZONE)).date()
         if do == "show":
             first = date.fromisoformat(day) if day else today
             last = date.fromisoformat(to_day) if to_day else first if day else first + timedelta(days=60)
-            rows = [e for e in calendar.between(db, first, last) if not title or title.casefold() in e["title"].casefold()]
+            rows = [e for e in self._entries(first, last) if not title or title.casefold() in e["title"].casefold()]
             return "\n".join(f"{_day(e['starts'])}{' to ' + e['ends'][11:16] if e.get('ends') and len(e['ends']) > 10 else ''}: {e['title']}" for e in rows[:60]) or f"Nothing in the calendar from {first} to {last}"
         if self.question:
             raise PermissionError("The owner only asked a question, so nothing is changed. Answer it")
@@ -718,7 +722,7 @@ class Toolbox:
                 raise ValueError("title and day are needed")
             day, time, end_time, repeats = self._own_words(day, time, end_time, repeats)
             starts = f"{date.fromisoformat(day)}{'T' + _clock(time) if time else ''}"
-            same = [e for e in calendar.between(db, date.fromisoformat(day), date.fromisoformat(day)) if e["title"].casefold() == title.casefold() and e["starts"][:len(starts)] == starts]
+            same = [e for e in self._entries(date.fromisoformat(day), date.fromisoformat(day)) if e["title"].casefold() == title.casefold() and e["starts"][:len(starts)] == starts]
             if same:
                 return "That is in the calendar already"
             uid = calendar.add(db, title, starts, f"{day}T{_clock(end_time)}" if end_time and time else None, repeats={"day": "FREQ=DAILY", "week": "FREQ=WEEKLY", "year": "FREQ=YEARLY"}.get(repeats),
@@ -759,15 +763,15 @@ class Toolbox:
 
     def _entry(self, title, day):
         if not title:  # the owner's own sentence may name it
-            title = next((e["title"] for e in calendar.between(self.c.db, datetime.now().date(), datetime.now().date() + timedelta(400)) if e.get("source") == "own" and e["title"].casefold() in self.text.casefold()), "")
+            title = next((e["title"] for e in self._entries(datetime.now().date(), datetime.now().date() + timedelta(400)) if e.get("source") == "own" and e["title"].casefold() in self.text.casefold()), "")
         if not title:
             raise ValueError("Put the entry's name as it is now in title. " + self.calendar("show"))
         today = datetime.now(ZoneInfo(calendar.ZONE)).date()
-        if day and not any(title.casefold() in e["title"].casefold() for e in calendar.between(self.c.db, date.fromisoformat(day), date.fromisoformat(day))):
+        if day and not any(title.casefold() in e["title"].casefold() for e in self._entries(date.fromisoformat(day), date.fromisoformat(day))):
             day = ""  # the new day was written where the old one belongs
         first, last = (date.fromisoformat(day),) * 2 if day else (today - timedelta(1), today + timedelta(400))
         rows, seen = [], set()
-        for e in calendar.between(self.c.db, first, last):
+        for e in self._entries(first, last):
             if e.get("source") == "own" and e["uid"] not in seen and title and (title.casefold() in e["title"].casefold() or e["title"].casefold() in title.casefold()):
                 seen.add(e["uid"])
                 rows.append(e)

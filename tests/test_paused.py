@@ -30,7 +30,6 @@ class PausedTest(RouteWorld):
 
     def test_by_words_both_ways(self):
         checkup.run(self.db, DAY)
-        self.assertIn("three Shorts", self.shown())
         self.assertEqual(self.say("Pause Morning Minute.").text, "Morning Minute is paused. I say nothing about it until you unpause it")
         self.assertNotIn("Morning", self.shown())
         self.assertNotIn("Shorts", self.say("today").text)
@@ -38,7 +37,6 @@ class PausedTest(RouteWorld):
         checkup.run(self.db, DAY)
         self.assertNotIn("Shorts", self.shown())
         self.assertIn("isn't paused any more", self.say("Can you unpause Morning Minute?").text)
-        self.assertIn("three Shorts", self.shown())  # at once, without a new checkup
         for off, on in (("put Morning Minute on pause", "resume Morning Minute"), ("set Morning Minute to paused", "take Morning Minute off pause")):
             self.say(off)
             self.assertEqual(registry.paused(), {"p-0001"}, off)

@@ -53,7 +53,7 @@ class RecallTest(RouteWorld):
         shutil.copy(Path(__file__).with_name("letter.png"), self.docs / "IMG_1.png")
         documents.choose(self.db, self.docs)
         documents.sync(self.db, 10)
-        self.assertEqual([h["title"] for h in recall.find(self.db, "how many kroner for the gym")], ["IMG_1.png"])
+        self.assertEqual([h["title"] for h in recall.find(self.db, "how many kroner for the choir")], ["IMG_1.png"])
 
     def test_meaning_is_read_in_the_background_and_forgotten(self):
         def vectors(texts, model, timeout, *more, **how):  # dog and puppy point the same way

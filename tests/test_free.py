@@ -159,7 +159,7 @@ class SmallThings(unittest.TestCase):
     def test_a_question_can_begin_with_a_small_word(self):
         for text in ("Until what date can the helper use my old account?", "Between which two values is it kept?", "For how long did it last?"):
             self.assertTrue(free.is_question(text), text)
-        for text in ("In my downloads, delete the old driver", "from now on open Zen", "on friday add gym", "In what is left, delete it and then open Zen"):
+        for text in ("In my downloads, delete the old driver", "from now on open Zen", "on friday add choir", "In what is left, delete it and then open Zen"):
             self.assertFalse(free.is_question(text), text)
 
     def test_what_can_be_worked_out_is_no_guess(self):

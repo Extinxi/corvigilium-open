@@ -12,7 +12,7 @@ const cv = $('c'), ren = new T.WebGLRenderer({ canvas: cv, antialias: true }), v
 let slow = 0, sharp = 1, W, H, inUni = false, uni = 0, run = false, last = 0, clockT = 0, dayI = 0, month = 0, week = false;
 let state = 'off', busy = false, held = false, lastEvent = BEGIN.last, fresh = BEGIN.fresh, saidN = 0, spokenN = null, nameOn = false, version = '', local = false, dayId = null;
 let Today = { asks: [], waits: [], news: [], jobs: [], not_checked: [] }, Days = [], Models = { models: [], chosen: null, problems: [] }, Work = BEGIN.working, Project = null, answerNow = null, goalFor = null, sharing = false, bad = 0;
-const ZONE = 'Europe/Oslo';
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const hm = d => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(d);
 
 // ---- signs
@@ -21,7 +21,7 @@ const EYE = raw(`<svg class="i" viewBox="32 56 460 400" aria-hidden="true"><g fi
 const ic = n => n === 'eye' ? EYE : SYMBOLS[n] ? raw(`<svg class="i" viewBox="${SYMBOLS[n].box.join(' ')}" aria-hidden="true"><g${SYMBOLS[n].solid ? ' fill="currentColor" stroke="none" fill-rule="evenodd"' : ''}>${SYMBOLS[n].paths.map(d => `<path d="${esc(d)}"/>`).join('')}</g></svg>`) : raw(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icon[n] ?? icon.grid}</svg>`);
 const sym = (at, i, n, on) => html`<button class="sym" ${raw(at)} title="${n}" aria-label="${n}"${on === undefined ? '' : raw(` aria-pressed="${!!on}"`)}>${ic(i)}</button>`;
 
-// ---- days. 0 is today in Oslo.
+// ---- days. 0 is today on this PC.
 const isoOf = ms => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(ms);
 let day0; const setDay = () => { const p = isoOf(Date.now()).split('-').map(Number); day0 = Date.UTC(p[0], p[1] - 1, p[2]); }; setDay();
 const dOf = i => new Date(day0 + i * 864e5), iso = i => dOf(i).toISOString().slice(0, 10), nOf = s => Math.round((Date.UTC(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)) - day0) / 864e5);
@@ -338,7 +338,7 @@ const place = () => { document.body.classList.toggle('page', !!LOOK.sel); Room.g
 function size() { W = innerWidth; H = innerHeight; const ph = LOOK.phone = W < 700; LOOK.W = W; LOOK.H = H; LOOK.dpr = Math.min(devicePixelRatio, 1.75) * sharp; ren.setPixelRatio(LOOK.dpr); ren.setSize(W, H, false); Room.size(); if (inUni) Uni.size(); wake(); }
 const part = x => Math.max(0, Math.min(1, x));
 function step(dt) {
-  LOOK.t += dt; LOOK.mo = still.matches ? 0 : 1; const t = LOOK.t, beat = .55 + .45 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1)), e = ease(dt, 7), s_ = busy && !held ? 'thinking' : state;
+  LOOK.t += dt; LOOK.mo = still.matches ? 0 : 1; brush(dt); const t = LOOK.t, beat = .55 + .45 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1)), e = ease(dt, 7), s_ = busy && !held ? 'thinking' : state;
   voice.you += ((s_ === 'listening' ? beat : 0) - voice.you) * e; voice.he += ((s_ === 'speaking' ? beat : 0) - voice.he) * e; voice.think += ((s_ === 'thinking' ? 1 : 0) - voice.think) * e;
   if ((clockT += dt) > 5) { clockT = 0; tick(); }
   if (inUni ? uni < 1 : uni > 0) { uni = Math.max(0, Math.min(1, uni + (inUni ? dt : -dt) / (LOOK.mo ? 1.5 : .01))); const o = part(1 - uni * 3); $('dash').style.opacity = o; $('dash').style.visibility = uni > .4 ? 'hidden' : ''; $('space').hidden = uni < .5; $('space').style.opacity = part(uni * 2 - 1); }

@@ -16,13 +16,13 @@ from urllib.parse import urlsplit
 
 from models import catalog
 
-from . import calendar, db as store, paths, registry, tasks, when
+from . import calendar, clash, db as store, figures, paths, registry, tasks, when
 
 MOST = 3                              # interruptions a day, from Settings: helps.most
 AWAY = 300                            # seconds without mouse or keys: away
 TYPING = 8                            # seconds since the last key or click: busy
 SOON = timedelta(hours=3)             # what has a time limit may interrupt from this long before
-KINDS = {"deadline": "Deadlines", "promise": "Things you said you would do", "watch": "What you asked me to watch", "done": "Finished work", "tidy": "Tidying", "better": "The weekly list of what to do better"}
+KINDS = {"deadline": "Deadlines", "promise": "Things you said you would do", "watch": "What you asked me to watch", "done": "Finished work", "tidy": "Tidying", "better": "The weekly list of what to do better", "clash": "Notes that contradict each other"}
 EVERY = {"page": 30, "price": 60, "release": 180, "file": 1, "folder": 1, "download": 1, "job": 1}  # minutes between two looks
 SAME_KIND = {"never": 2}
 
@@ -253,6 +253,8 @@ def morning(db, now: datetime, since: datetime | None) -> str:
     ahead = [e for e in calendar.between(db, now.date() + timedelta(1), now.date() + timedelta(7)) if e.get("source") == "note" and e.get("project") not in registry.paused()]
     if ahead:
         lines.append("Coming deadlines: " + "; ".join(f"{e['title']} {when.spoken(e['starts'][:10], now.date())}" for e in ahead[:5]) + ".")
+    if numbers := figures.morning(now.date()):
+        lines.append(numbers)
     if did := finished(db, since):
         lines.append("Finished while you were away: " + "; ".join(did[:5]) + ".")
     worth = waiting(db, now)[:3]
@@ -285,6 +287,7 @@ class Helper:
     def __init__(self, say, moment, look=see):
         self.say, self.moment, self.look = say, moment, look
         self.was_away, self.collected = True, None
+        self.deep = False                    # the window turns on what takes a model, such as looking for contradictions
 
     def round(self, db, local_only=False) -> None:
         m = self.moment()
@@ -295,6 +298,8 @@ class Helper:
             collect(db, now)
         if m.away or m.game or m.call or m.full:
             self.was_away = True
+            if self.deep and m.away and not (m.game or m.call or m.full):
+                clash.weekly(store.connect, now, offer, stopped=lambda: not self.moment().away)
             return
         back, day = self.was_away, now.date().isoformat()
         last = catalog.get(db, "helps.seen")

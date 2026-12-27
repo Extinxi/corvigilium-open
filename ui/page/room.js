@@ -11,15 +11,15 @@ const Room = (() => {
     const D = g.getImageData(0, 0, 460, 400).data, p = new Float32Array(n * 3), r = new Float32Array(n * 3), R = seeded(11), inn = (x, y) => x >= 0 && y >= 0 && x < 460 && y < 400 && D[((y | 0) * 460 + (x | 0)) * 4 + 3] > 128; let i = 0;
     while (i < n) { const x = R() * 460, y = R() * 400; if (!inn(x, y)) continue; const edge = !(inn(x - 5, y) && inn(x + 5, y) && inn(x, y - 5) && inn(x, y + 5)), side = edge && R() < .72; if (!edge && R() < .4) continue; p.set([(x - 230) / 400, (200 - y) / 400, side ? (R() - .5) * .17 : .085 + (R() - .5) * .012], i * 3); r.set([R(), Math.hypot(x - 200, y - 200) < 55 ? 1 : 0, side ? .5 : 1], i * 3); i++; }
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(p, 3)); G.setAttribute('r', new T.BufferAttribute(r, 3)); const m = { value: new T.Vector2(9, 9) };
-    const VS = `attribute vec3 r;uniform vec2 m;uniform vec4 to;
+    const VS = `attribute vec3 r;uniform vec2 m,push;uniform vec4 to;
 void main(){vec3 p=position;vec2 e=vec2(-.075,0.),q=p.xy-e;float d=length(q);vec2 n=q/(d+.0001);float a=r.x*6.283;p+=vec3(sin(t*.7+a*3.),cos(t*.6+a*5.),sin(t*.5+a))*.0028;
 float o1=sin(d*30.-t*9.),i1=sin(d*30.+t*8.);if(r.y>.5){p.xy=e+q*(1.+he*.36+you*.1*i1);}else{p.xy+=n*(he*.024*o1+you*.018*i1);p.z+=(he*o1+you*i1)*.05;}
 if(r.x>.94)p.xy+=n*(he*.15+you*.05)*(r.x-.94)*15.;float g=think*max(0.,sin(atan(q.y,q.x)-t*3.4));p.z+=g*.05;
-vec2 o=p.xy-m;float w=exp(-dot(o,o)*130.);p.xy+=o*w*.1;p.z+=w*.05;p+=vec3(sin(a*7.),r.x*1.4-.2,cos(a*9.))*gone*gone*.9;
-b=(.5+.38*r.x)*(r.z>.7?1.:.42)+he*.3*max(0.,o1)+you*.35*max(0.,i1)+w*.25+g*.5;vec4 W=modelMatrix*vec4(p,1.);
+vec2 o=p.xy-m;float w=exp(-dot(o,o)*55.);float k=fract(r.x*7.),j=fract(r.x*53.),z=fract(r.x*31.)*6.283;p.xy+=(push*(.15+.85*k)+length(push)*vec2(cos(z),sin(z))*j*.7)*w*.12;p+=vec3(sin(a*7.),r.x*1.4-.2,cos(a*9.))*gone*gone*.9;
+b=(.5+.38*r.x)*(r.z>.7?1.:.42)+he*.3*max(0.,o1)+you*.35*max(0.,i1)+g*.5;vec4 W=modelMatrix*vec4(p,1.);
 if(r.x<.13&&to.w>0.&&to.w<1.){float q=fract(a*7.),f=clamp(to.w*1.7-q*.7,0.,1.),s=sin(f*3.1416);s*=s;W.xyz=mix(W.xyz,to.xyz+vec3(sin(a*31.),cos(a*47.),sin(a*13.))*vec3(1.5,.5,.3)*fract(a*3.),s);W.y+=s*(1.-s)*1.4;b=max(b,.95*s);}
-b*=1.-gone;vec4 c=viewMatrix*W;gl_Position=projectionMatrix*c;gl_PointSize=max(1.3,(.026+.02*r.x)*px/-c.z*(1.+w*.4));}`;
-    const to = { value: new T.Vector4(0, 0, 0, 0) }, main = dots(G, VS, { m, to }, 5); return { main, m, to, size: 3.7 };
+b*=1.-gone;vec4 c=viewMatrix*W;gl_Position=projectionMatrix*c;gl_PointSize=max(1.3,(.026+.02*r.x)*px/-c.z);}`;
+    const to = { value: new T.Vector4(0, 0, 0, 0) }, main = dots(G, VS, { m, to, push: { value: LOOK.push } }, 5); return { main, m, to, size: 3.7 };
   })();
 
   const halo = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const h = c.getContext('2d'), g = h.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(.45, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); h.fillStyle = g; h.fillRect(0, 0, 128, 128); const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending })); s.renderOrder = 0; s.position.copy(at); scene.add(s); return s; })();

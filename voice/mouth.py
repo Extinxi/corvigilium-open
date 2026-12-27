@@ -7,6 +7,8 @@ import numpy as np
 
 from core import paths
 
+from . import device
+
 VOICE = "bm_george"
 PLACES = ()  # other folders under the main folder that already hold the voice files
 
@@ -46,13 +48,15 @@ class Mouth:
                         if not self._sound:
                             import sounddevice
                             self._sound = sounddevice
-                        stream = self._sound.OutputStream(samplerate=rate, channels=1, dtype="float32")
-                        stream.start()
+                        with device.ONE:
+                            stream = self._sound.OutputStream(samplerate=rate, channels=1, dtype="float32")
+                            stream.start()
                         begun()
                     sound = np.concatenate([sound.astype(np.float32), np.zeros(rate // 6, np.float32)])
                     for at in range(0, len(sound), rate // 10):  # short pieces, so stop is heard at once
                         if self._stop.is_set():
-                            stream.abort()
+                            with device.ONE:
+                                stream.abort()
                             return False
                         stream.write(sound[at:at + rate // 10].reshape(-1, 1))
                 if stream:
@@ -60,7 +64,8 @@ class Mouth:
                 return True
             finally:
                 if stream:
-                    stream.close()
+                    with device.ONE:
+                        stream.close()
 
     def stop(self) -> None:
         self._stop.set()

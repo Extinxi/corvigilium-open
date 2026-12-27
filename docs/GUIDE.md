@@ -20,6 +20,9 @@ You can always use your own words. The sentences here are examples, not commands
 | The PC | "Turn it down to 20", "set a timer for ten minutes", "what takes the most space?" |
 | Calendar | "Dentist on Friday at two", "move the dentist to Monday", "what do I have this week?" |
 | Notes | "What did I decide about the logo?" The answer says which note it comes from |
+| A vault | "Make me an Obsidian vault called Garden" |
+| Contradictions | "Look for contradictions in my notes", "what contradicts?" |
+| Numbers | Add an exported file (CSV or Excel) and say "add these numbers to my game". Then "how are my numbers?" |
 | Remembering | "Remember that the bike is at the workshop", "what do you know about the bike?", "forget that" |
 | Later | "Remind me tomorrow at six", "every Friday, tell me what is left", "tell me when there is a new version of Blender" |
 | The web | "Look up when the library closes", "research electric bikes under 10,000", "play rain sounds on YouTube" |
@@ -57,6 +60,17 @@ It asks once, when everything else is ready, before it pays, sends to other peop
 - "Keep that private" means it is never sent to Claude. A note with `private: true` at its top, or a marked folder, works the same way.
 - Passwords, card numbers and ID numbers are masked before anything is saved.
 - **Local only**, in Settings, keeps every answer on this PC.
+
+## Private topics
+For what nobody else should ever get, such as money or a diary.
+- **"Make a private topic called Money"** makes a folder in Private. Every note in it has `private: true` at its top.
+- `asks:` at the top of a note holds the words in a question that open it, for example `asks: [budget, savings]`. "How much is in my budget?" then gets that whole note, and only a model on this PC reads it.
+- **"Log savings 1200"** writes a line with the date in the topic's log, when `savings` is one of its words. "Undo" takes it away.
+- **"Add this to my money notes: ..."** takes words, a file or a picture.
+- Calendar entries whose details begin with "Private" are kept away from Claude too.
+
+## Contradictions
+Once a week, while you are away, it compares facts and notes that are about the same thing. It only tells you, and both quotes are looked up in the texts first. It changes nothing.
 
 ## The two views
 - **The dashboard**: the day, what waits for you, and who is working.

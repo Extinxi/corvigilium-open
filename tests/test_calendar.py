@@ -10,13 +10,13 @@ class CalendarTest(World):
         return [(e["title"], e["starts"]) for e in cal.between(self.db, date.fromisoformat(first), date.fromisoformat(last or first))]
 
     def test_weekly_keeps_its_clock_time_in_summer(self):
-        uid = cal.add(self.db, "Gym", "2027-03-22T10:00", "2027-03-22T11:00", repeats="FREQ=WEEKLY")
-        self.assertEqual([s for t, s in self.days("2027-03-21", "2027-04-06") if t == "Gym"],
+        uid = cal.add(self.db, "Choir", "2027-03-22T10:00", "2027-03-22T11:00", repeats="FREQ=WEEKLY")
+        self.assertEqual([s for t, s in self.days("2027-03-21", "2027-04-06") if t == "Choir"],
                          ["2027-03-22T10:00", "2027-03-29T10:00", "2027-04-05T10:00"])
         cal.remove(self.db, uid, only="2027-03-29")
-        self.assertNotIn("Gym", str(self.days("2027-03-29")))
-        self.assertEqual(cal.undo(self.db), "Gym")
-        self.assertIn("Gym", str(self.days("2027-03-29")))
+        self.assertNotIn("Choir", str(self.days("2027-03-29")))
+        self.assertEqual(cal.undo(self.db), "Choir")
+        self.assertIn("Choir", str(self.days("2027-03-29")))
 
     def test_move_keeps_length_and_undo(self):
         uid = cal.add(self.db, "Dentist", "2027-02-01T10:00", "2027-02-01T10:45")
@@ -36,8 +36,8 @@ class CalendarTest(World):
 
     def test_holidays(self):
         d = {n: str(x) for x, n in cal.holidays(2027)}
-        self.assertEqual((d["1. påskedag"], d["Kristi himmelfartsdag"], d["2. pinsedag"]), ("2027-03-28", "2027-05-06", "2027-05-17"))
-        self.assertEqual({n: str(x) for x, n in cal.holidays(2026)}["1. påskedag"], "2026-04-05")
+        self.assertEqual((d["Easter Sunday"], d["Ascension Day"], d["Whit Monday"]), ("2027-03-28", "2027-05-06", "2027-05-17"))
+        self.assertEqual({n: str(x) for x, n in cal.holidays(2026)}["Easter Sunday"], "2026-04-05")
 
     def test_reminder_once(self):
         cal.add(self.db, "Call", "2027-02-01T10:00", remind_minutes=30)

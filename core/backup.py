@@ -1,4 +1,4 @@
-"""A backup every day of the memory, the talk, skills, calendar and settings, and proof that it can be restored.
+"""A backup every day of the memory, the talk, skills, calendar, settings and private topics, and proof that it can be restored.
 
 One zip file, in the folder the owner chooses. Each new one is restored into an empty temporary folder at once and compared.
 The vaults and projects have their own backup in Git. What was on the screen, and Corvus' own browser with its sign-ins, are left out.
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from models import catalog
 
-from . import db as store, memory, paths
+from . import db as store, memory, paths, topics
 
 KEEP = 14
 NAME = "Corvigilium backup"
@@ -66,6 +66,8 @@ def make(db: sqlite3.Connection, day: date | None = None) -> Path:
                 parts["What Corvus Remembers.md"] = memory.file()
         except (OSError, ValueError, KeyError):
             pass
+        for topic, notes in topics.every().items():  # these are in no Git
+            parts |= {f"Private - {topic} - {name}": n["path"] for name, n in notes.items()}
         about = {"made": datetime.now().isoformat(timespec="seconds"), "rows": _counts(copy), "sums": {n: hashlib.sha256(p.read_bytes()).hexdigest() for n, p in parts.items()}}
         part = target.with_suffix(".part")
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:

@@ -5,13 +5,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import date
 
-from sources import github, posts, planner, projects
+from sources import github, planner, projects
 
 from . import registry, shared, truth
 
 SOURCES = {"planner": ("Calendar and school", planner.collect), "projects": ("Projects", projects.collect),
-           "backup": ("Backup", projects.backup), "github": ("GitHub", github.collect),
-           "posts": ("Morning Minute", posts.collect)}
+           "backup": ("Backup", projects.backup), "github": ("GitHub", github.collect)}
 
 
 ONLINE = {"github"}  # the ones that ask something outside the PC

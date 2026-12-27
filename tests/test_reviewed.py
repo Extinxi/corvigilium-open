@@ -108,8 +108,8 @@ class Talk(RouteWorld):
 
     def test_moving_the_clock_keeps_the_history(self):
         first = (calendar.datetime.now() - calendar.timedelta(28)).strftime("%Y-%m-%dT18:00")
-        uid = calendar.add(self.db, "Gym", first, repeats="FREQ=WEEKLY")
-        self.assertIn("Moved Gym", self.corvus._change_day("move gym to 7pm", calendar.datetime.now()).text)
+        uid = calendar.add(self.db, "Choir", first, repeats="FREQ=WEEKLY")
+        self.assertIn("Moved Choir", self.corvus._change_day("move choir to 7pm", calendar.datetime.now()).text)
         self.assertEqual(calendar.get(self.db, uid)["starts"][:16], first[:10] + "T19:00")
 
     def test_only_a_model_is_a_model(self):

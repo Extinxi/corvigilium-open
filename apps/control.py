@@ -408,10 +408,18 @@ class Control(PC):
             return Result(False, f"I don't know the language {language}")
         return self._zen(["--new-tab", f"https://translate.google.com/?sl=auto&tl={code}&text={quote(text, safe='')}"], None, f"Here it is in {language.capitalize()}")
 
+    def _other_browser(self, arguments, say):
+        """Without Zen, the browser Windows uses. It has no window to look at from here, so it only says what it asked for."""
+        address = f"https://duckduckgo.com/?q={quote(arguments[1], safe='')}" if arguments[0] == "--search" else arguments[-1]
+        if not address.startswith("https://"):
+            return Result(False, "That works in Zen, and I can't find Zen on this PC")
+        self.pc.browse(address)
+        return Result(True, f"{say}, in your browser", left_pc=True)
+
     def _zen(self, arguments, right, say):
         app = self._app()
         if not app:
-            return Result(False, "I can't find Zen on this PC")
+            return self._other_browser(arguments, say)
         before = {(w, self.pc.title(w)) for w in self.pc.windows_of(app)}
         self.pc.launch(self.card["path"], arguments)
 

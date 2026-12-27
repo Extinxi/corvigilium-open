@@ -65,10 +65,10 @@ class BridgeTest(World):
             self.assertFalse(self.ui.note(vault, path)["ok"], path)
 
     def test_calendar(self):
-        uid = self.get(self.ui.day_add("Gym", "2027-02-01T10:00", None, {"source": "ics", "remind_minutes": 5}))
-        self.assertEqual([e["title"] for e in self.get(self.ui.days("2027-02-01", "2027-02-01"))], ["Gym"])
+        uid = self.get(self.ui.day_add("Choir", "2027-02-01T10:00", None, {"source": "ics", "remind_minutes": 5}))
+        self.assertEqual([e["title"] for e in self.get(self.ui.days("2027-02-01", "2027-02-01"))], ["Choir"])
         self.get(self.ui.day_remove(uid))
-        self.assertEqual(self.get(self.ui.day_undo()), "Gym")
+        self.assertEqual(self.get(self.ui.day_undo()), "Choir")
         self.assertEqual(self.ui.day_add("", "2027-02-01"), {"ok": False, "say": "It needs a title"})
 
     def test_stop_while_answering(self):

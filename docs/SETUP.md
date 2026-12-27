@@ -28,19 +28,34 @@ The models:
 Follow "Start" in the [README](../README.md). Closing the window hides it; Quit is in the menu by the clock.
 `python app.py --plain` opens a simple page without 3D. `python -m tools.shortcut` makes a shortcut on the desktop.
 
-## 2. Your own folder
-The app expects one main folder:
+## 2. Your own notes
+**You need to do nothing.** When it finds no notes, the app makes `Documents\Corvigilium` with one empty vault. In it stand `Home`, and `How this vault works`, which says what each folder is for:
+
+| Folder | For |
+| --- | --- |
+| Inbox | What has no place yet |
+| Notes | What you want to know again |
+| Projects | One note for each project |
+| Memory | What Corvus knows about you, one line for each fact |
+| Private | A folder for each topic that must stay on this PC |
+| Templates | The beginnings of new notes |
+
+This is only a beginning. Rename, add and remove as you like, and write in `How this vault works` how you want it. `inbox` and `private` in `vaults.json` say which folders those two are.
+
+**More vaults:** say "make me an Obsidian vault called Garden". **In Obsidian:** choose "Open folder as vault". **A vault you have already:** close the app, move the vault's folder into `VAULTS`, and add it to `vaults` in `vaults.json`: `{"name": "My vault", "folder": "My vault", "inbox": "Inbox"}`.
+
+The main folder looks like this:
 
 ```
 Main folder
 ├── VAULTS
 │   ├── vaults.json      the list of vaults, subjects, groups and projects
-│   ├── Hub              your main notes
-│   └── School           school notes, if you have any
+│   ├── My notes         the first vault, called the hub
+│   └── Garden           another one, if you want
 └── PROJECTS             your code, one folder for each project
 ```
 
-Copy `example` to a place of your own and change it. Then tell the app where it is, in `%LOCALAPPDATA%\Corvigilium\settings.json`:
+It can lie anywhere. Move it, and write the new place in `%LOCALAPPDATA%\Corvigilium\settings.json`:
 
 ```json
 { "main": "D:/My folder" }

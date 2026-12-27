@@ -206,5 +206,23 @@ class ZenTest(ControlWorld):
         self.assertEqual(len(self.pc.launched), 1)
 
 
+class OtherBrowserTest(ControlWorld):
+    def test_without_zen_the_usual_browser_is_used(self):
+        went, control = [], self.corvus.control
+        self.pc.browse = went.append
+        with mock.patch.object(control, "_app", lambda: None), mock.patch.object(control, "card", {"path": ""}, create=True):
+            self.assertTrue(control._zen(["--search", "red & blue"], None, "Searching").ok)
+            self.assertTrue(control._zen(["--new-tab", "https://example.com/a"], None, "Opened").ok)
+            self.assertFalse(control._zen(["--private-window"], None, "Private").ok)
+            self.assertFalse(control._zen(["--new-tab", "about:newtab"], None, "New").ok)
+        self.assertEqual(went, ["https://duckduckgo.com/?q=red%20%26%20blue", "https://example.com/a"])
+
+    def test_only_web_addresses(self):
+        from apps import windows
+        for bad in ("file:///C:/x.exe", "calc.exe", "https://a b", "javascript:1"):
+            with self.assertRaises(ValueError):
+                windows.browse(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

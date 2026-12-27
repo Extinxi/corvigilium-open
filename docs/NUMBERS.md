@@ -12,6 +12,8 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | An answer rests on the right note (the author's own notes) | 28 of 30 |
 | The same with 16 questions nobody had looked at before | 12 of 16 |
 | "I don't know" when nothing is there | 10 of 10 |
+| Questions answered from private notes (`gemma4:12b`) | 12 of 12, after the first try had 9 of 12 |
+| Contradictions, 16 made-up pairs | 4 of 6 found, and no false alarm in 10 that fit together |
 | Goals, research, two voices and web tasks | 8 of 8 (2 of 8 in the first run) |
 | Three agents share one task | All parts right, 116 s with every check |
 | Tasks in the code window | 4 of 4 (2 of 4 before it read the files first) |

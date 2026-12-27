@@ -26,7 +26,7 @@ class WhenTest(unittest.TestCase):
                 ("run in two days at ten thirty", "2026-12-28T10:30", None, "run")):
             f = when.find(text, NOW)
             self.assertEqual((f.starts, f.ends, f.rest), (starts, ends, rest), text)
-        self.assertEqual(when.find("gym every Tuesday at 5 pm", NOW).repeats, "FREQ=WEEKLY")
+        self.assertEqual(when.find("choir every Tuesday at 5 pm", NOW).repeats, "FREQ=WEEKLY")
 
     def test_nothing_or_impossible(self):
         for text in ("I have ten apples", "meeting at 25", "exam 31 February", "look at two of them", "May I go", "the second one"):
