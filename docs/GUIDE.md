@@ -5,7 +5,7 @@ What you can say or press, and what happens then. Set it up first: [SETUP.md](SE
 You can always use your own words. The sentences here are examples, not commands to learn.
 
 ## Talking to it
-- **Write** in the field at the bottom, or **hold Right Ctrl** and talk. Let go when you are done.
+- **Write** in the field at the bottom, or **hold Right Ctrl** and talk. Your words show while you talk. Let go when you are done.
 - **Ctrl+Alt+C** opens a small window over any program, for a quick question about what you are looking at.
 - **"Stop"** ends whatever it is doing, also while it answers.
 - **"Undo"** takes the last thing back: files, calendar entries, settings.
@@ -22,6 +22,9 @@ You can always use your own words. The sentences here are examples, not commands
 | Notes | "What did I decide about the logo?" The answer says which note it comes from |
 | A vault | "Make me an Obsidian vault called Garden" |
 | Contradictions | "Look for contradictions in my notes", "what contradicts?" |
+| Graphs | "Make a graph of what I spent: food 1200, games 300 and clothes 650", "make a graph of the numbers in money.csv" |
+| Again, or a bit more | "Turn it down", then "a bit more", "less" or "again" |
+| The page in front | "Scroll down", "zoom in", "find the word price on this page", "click Save" |
 | Numbers | Add an exported file (CSV or Excel) and say "add these numbers to my game". Then "how are my numbers?" |
 | Remembering | "Remember that the bike is at the workshop", "what do you know about the bike?", "forget that" |
 | Later | "Remind me tomorrow at six", "every Friday, tell me what is left", "tell me when there is a new version of Blender" |
@@ -31,7 +34,7 @@ You can always use your own words. The sentences here are examples, not commands
 | The screen | "What does this mean?", "show me where I turn that off" |
 
 ## Letting it use the mouse
-Say **"take over and ..."**, for example "take over and fill in this form". Without those words it never touches the mouse.
+Say **"take over and ..."**, for example "take over and fill in this form". Only "click Save", or another button you name, presses that one button once. Without such words it never touches the mouse.
 - Move the mouse to pause it. Press **Esc twice**, or say "stop", to end it.
 - It stops and asks before it pays, sends, publishes, installs, signs in or deletes for good, also when that would happen with a key.
 - It never writes passwords or codes, never uses terminals, and never plays a running game.

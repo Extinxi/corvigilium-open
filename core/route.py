@@ -49,6 +49,11 @@ PLANS = re.compile(r"(?:what(?:'s| is) (?:on|happening|planned|in (?:my |the )?c
                    r"|am i (?:free|busy)|(?:show(?: me)?|open) (?:my |the )?calendar)\b.*", re.I)
 # The same without the word "calendar": "add choir friday 6pm". The day decides, and nothing else may be named as the place for it.
 NEW = re.compile(r"(?:please )?(?P<verb>add|put|schedule|create|make|book|plan|set up|new) (?P<x>.+)", re.I)
+AGAIN = re.compile(r"(?:and |yes |ok(?:ay)? )?(?P<same>(?:do (?:it|that) )?(?:again|once more|one more(?: time)?)|(?:just )?(?:a (?:little|bit|tiny bit|little bit) )?(?:more|further)|even (?:more|further)|keep going|more)|(?:and |ok(?:ay)? )?(?P<less>(?:a (?:little|bit|tiny bit|little bit) )?less|(?:a (?:little|bit|tiny bit|little bit) )back|too much|not (?:so|that) much)", re.I)
+TURNS = {"volume_up": "volume_down", "brightness_up": "brightness_down", "scroll_down": "scroll_up", "zoom_in": "zoom_out", "app_louder": "app_quieter"}  # what can be done once more, and what is less of it
+TURNS |= {b: a for a, b in TURNS.items()}
+ONCE_MORE = {*TURNS, "next", "previous", "page_back", "page_forward"}
+LONG = 7  # a sentence with more words than this is understood as a whole first, when a local model is chosen
 ELSEWHERE = re.compile(r"\b(?:to|into|in|on) (?:\w+ ){0,4}?(?:lists?|playlists?|queue|cart|basket|inbox|notes?|folders?|files?|documents?|pages?|projects?|apps?|games?|code|websites?|chats?|agents?)\b|\b(?:timer|alarm)\b", re.I)
 ON_SCREEN = re.compile(r"\b(?:in|on|from) (?:this|that) (?:calendar|page|schedule|timetable|screen|window|picture|table|image)\b(?=\W*$)|\b(?:from|on) (?:the|my) screen\b(?=\W*(?:to my calendar\W*)?$)", re.I)
 STUDY = re.compile(r"\bstud(?:y|ying) (?:days|sessions|plan)\b.*\b(?:test|exam)\b|\b(?:test|exam)\b.*\bstud(?:y|ying) (?:days|sessions|plan)\b", re.I)
@@ -177,6 +182,12 @@ class Reply:
     steps: list[str] = field(default_factory=list)  # what the model did, to see why it answered so
 
 
+def _names_of(m) -> list[str]:
+    """What a model may be called: "qwen3.5", "qwen3.5 9b", "Opus 5.5", "Claude Opus 5.5"."""
+    label = [m["label"], f"Claude {m['label']}"] if m.get("label") else []
+    return [m["name"], m["name"].split(":")[0], m["name"].replace(":", " "), *label]
+
+
 class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Starter, free.Free):
     """One talk with the owner: takes each sentence, does or answers it, and remembers what "that" may point back to."""
     def __init__(self, db: sqlite3.Connection, programs, clock=time.monotonic, control=None):
@@ -198,6 +209,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
         self._warm = None                   # the open talk with Claude: {"key", "session", "seen", "until"}
         self._warming = threading.Lock()
         self.app = lambda name, *a: "That isn't possible from here"  # the window's own switches, filled in by ui/bridge.py
+        self.model_first = 0                # above this many words a sentence goes past the patterns to the model. 0 is off
         self.rewrite = None                 # a messy sentence as plain orders (core/plain.py), put in by the window
         self.did: set[str] = set()          # what really happened in this turn, to compare an answer with
         self.private, self.number, self.known = False, 0, []  # this turn is marked private, its message, and the facts last spoken of
@@ -608,7 +620,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
         return self.do_asked(rows[0]["id"]) or Reply("Noted")
 
     def _answer(self, text, spoken):
-        self.picked, self.asked = False, text
+        self.picked, self.asked, self.tried = False, text, False
         text = re.sub(r"\b(what|who|where|how|when|that)s\b", r"\1's", text, flags=re.I)  # typed fast
         clean = text.strip(" .!?")
         plain = " ".join(re.findall(r"\w+", clean.casefold()))
@@ -685,6 +697,10 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
             reply = self._yes_or_no(plain in YES)
             if reply:
                 return reply
+        step, self.repeats = self.__dict__.get("repeats"), None  # only right after it
+        m = None if waiting or not step or self.clock() - step[3] > 20 else AGAIN.fullmatch(clean)
+        if m and (m["same"] or step[1] in TURNS):
+            return self._app_command(step[0], step[1] if m["same"] else TURNS[step[1]], step[2])
         reply = self._that(clean, plain)
         if reply:
             return reply
@@ -746,6 +762,12 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
             return self._stop_jobs()
         if truth.asks_status(text) and not free.ORDERS.search(clean.partition("?")[2].strip()) and not (WORK.search(FILLERS.sub("", clean)) and self._named(clean)):
             return self._own_jobs(None)
+        if self.model_first and not waiting and len(cards.bare(FILLERS.sub("", clean)).split()) > self.model_first:
+            return self._model(text)  # only for measuring, see docs/WHY.md
+        if self.meaning and not waiting and len(cards.bare(FILLERS.sub("", clean)).split()) > LONG:
+            reply = self._as_a_whole(text)  # a long sentence is understood as a whole, before a pattern takes a part of it
+            if reply:
+                return reply
         reply = None if waiting else self._plans(clean)
         if reply:
             return reply
@@ -1246,11 +1268,11 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
     def _a_model(self, name):
         models, plain = catalog.everything(self.db)["models"], cards.plain(name)
         return bool(re.fullmatch(r"(?:the )?(?:auto(?:matic)?(?: mode)?|best(?: one)?)", plain) or plain in {m["logo"] for m in models} or plain in {mark for _, mark in catalog.LOGOS}
-                    or cards.pick(name, {m["id"]: [m["name"], m["name"].split(":")[0], m["name"].replace(":", " ")] for m in models}) or self.programs.named(name, self.cards))
+                    or cards.pick(name, {m["id"]: _names_of(m) for m in models}) or self.programs.named(name, self.cards))
 
     def _use(self, name):
         models = [m for m in catalog.everything(self.db)["models"]]
-        hits = cards.pick(name, {m["id"]: [m["name"], m["name"].split(":")[0], m["name"].replace(":", " ")] for m in models})
+        hits = cards.pick(name, {m["id"]: _names_of(m) for m in models})
         logo = cards.plain(name)
         if re.fullmatch(r"(?:the )?auto(?:matic)?(?: model| mode)?|the best(?: model| one)?|any model", logo):
             hits, logo = [], catalog.AUTO
@@ -1258,7 +1280,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
             if not hits or logo in {m["logo"] for m in models}:
                 model = catalog.choose_logo(self.db, logo)
             elif len(hits) > 1:
-                return Reply("Which one?", choices=[m["name"] for m in models if m["id"] in hits])
+                return Reply("Which one?", choices=[m.get("label", m["name"]) for m in models if m["id"] in hits])
             else:
                 model = catalog.choose(self.db, hits[0])
         except catalog.NotAvailable as e:
@@ -1266,7 +1288,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
                 return self._programs("show", name)
             return Reply(str(e))
         slow = ". It doesn't fit in the graphics memory, so it will be slow" if model.get("fits") is False else ""
-        return Reply(f"From now on I use {model['name']}{slow}", show={"model": model["id"]})
+        return Reply(f"From now on I use {model.get('label', model['name'])}{slow}", show={"model": model["id"]})
 
     def _again_claude(self, _):
         """"Ask Claude" is the yes for the question before it, and only for that one."""
@@ -1502,6 +1524,10 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
             return Reply("The app didn't answer as it should, so I stopped", steps=[f"{type(e).__name__}: {e}"[:300]], ok=False)
         if r is None:  # "continue" can mean something else, "next song" can't
             return Reply("No music is on in Liner", ok=False) if app == "liner" and re.search(r"\b(?:song|music|track)\b", self.asked or "", re.I) else None
+        if r.ok and name in ONCE_MORE:
+            self.repeats = (app, name, slots, self.clock())
+        if r.by_mouse and not r.ok and not self.picked and self.eyes and self.eyes.sight:  # "click Sign up" is an order to click, with the checks taking over has
+            return self.take_over(f"Press {slots['button']}, once")
         if r.confirm:
             return self._app_command(app, r.confirm[0], r.confirm[1], question=r.confirm[2])
         if r.look:
@@ -1735,6 +1761,20 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
 
     # --- models ---
 
+    def _as_a_whole(self, text):
+        """The understand step with the chosen model, when it is a local one. None leaves the sentence to the patterns and then the model."""
+        try:
+            model = catalog.pick(self.db, text, private=bool(self.private or self.file_local), letters=self.file_long)[0] if catalog.get(self.db, "model.chosen") == catalog.AUTO else catalog.current(self.db)
+            if model["where"] != "local" or not free.can(model["name"]):
+                return None
+            reply = self._understood(model, text)
+            self.tried = True
+            return reply or (self._chat(model, text) if self.only_told else self._local(model, text) if self.already or self.clear else None)
+        except catalog.NotAvailable:
+            return None
+        except (OSError, RuntimeError, ValueError):  # the way it always was
+            return None
+
     def _model(self, text=None):
         self.picked = True
         if not text:
@@ -1781,7 +1821,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
                 if not hands_:
                     return self._chat(model, text)
                 model = self._best_local(hands_)  # an order needs a model that can use the tools
-            return self._plainly(model, text) or self._free(model, text)
+            return (None if self.tried else self._understood(model, text) if self.meaning else self._plainly(model, text)) or self._free(model, text)
         except ollama.NotRunning as e:
             return Reply(str(e))
         except (OSError, RuntimeError, ValueError):

@@ -14,6 +14,8 @@ One Python program with one window. The core decides, the window only shows and 
 | `core/calendar.py`, `core/when.py` | The calendar, and dates in words | |
 | `core/checkup.py`, `sources/` | The daily checkup and where its facts come from | Hide a source that failed |
 | `core/memory.py` | What you told it, in one note all models read | Learn from anything but your own sentences |
+| `core/understand.py`, `core/ahead.py` | What a longer sentence means, as ready steps. Worked out at a pause, while you still talk | Do anything before the whole sentence is heard, or open what you didn't name |
+| `core/charts.py` | Graphs, drawn by code | Use a number that nobody gave |
 | `core/free.py`, `core/loop.py`, `core/tools.py` | Requests in free words: one loop and one set of tools for every model | Do something a plain question didn't ask for |
 | `core/truth.py`, `core/record.py` | What is said about its own work, checked against the record, and undo | Take a model's word for it |
 | `core/recall.py`, `core/meaning.py`, `core/documents.py`, `core/said.py` | One search over facts, talk, notes and chosen folders | Change what it reads |
@@ -41,8 +43,9 @@ One Python program with one window. The core decides, the window only shows and 
 1. **Speech to text**, with near matches to known names corrected.
 2. **Fixed commands** in code. "Stop" comes first, and only when it is the whole sentence.
 3. **App cards.** Each command has a level: at once, undo, ask, click or never.
-4. **The chosen model**, for everything a fixed command doesn't surely cover. It gets what the search found, picks a tool, sees what came of it, and goes on until it is done. The code decides whether each step is allowed, and a plain question changes nothing.
-5. **Claude**, if you chose it or said yes. This is logged before anything is sent.
+4. **Understanding it as a whole.** A sentence of more than seven words comes here before the fixed commands and cards. A local model gets every ready step, what is open, and the files whose names fit. It writes what you want in one line and picks up to five steps. Code counts days and times, and checks that each program, site and file is one you named.
+5. **The chosen model**, for everything that is left. It gets what the search found, picks a tool, sees what came of it, and goes on until it is done. The code decides whether each step is allowed, and a plain question changes nothing.
+6. **Claude**, if you chose it or said yes. This is logged before anything is sent.
 
 Nothing says "done" because a button was pressed. The result is read back from the program.
 

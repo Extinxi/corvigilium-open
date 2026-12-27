@@ -14,7 +14,12 @@ from . import ollama
 # The first match decides. Ollama's own family name isn't used, because a model can be another one underneath.
 LOGOS = (("deepseek", "deepseek"), ("qwen", "qwen"), ("gemma", "gemma"), ("gpt", "openai"),
          ("llama", "meta"), ("mistral", "mistral"), ("phi", "microsoft"))
-CLAUDE_NAMES = ("opus", "sonnet", "haiku")  # used until Claude has told us its own list
+CLAUDE_NAMES = ("opus", "sonnet", "haiku")  # always the newest of each: Claude's own program decides which that is
+# The versions that can be chosen by themselves, newest first. From Anthropic's list of active models, read:
+# https://platform.claude.com/docs/en/about-claude/model-deprecations. What is deprecated or retired isn't here.
+CLAUDE_VERSIONS = {"opus": ("claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6"),
+                   "sonnet": ("claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6"),
+                   "haiku": ("claude-haiku-5-5", "claude-haiku-4-5-20251001")}
 STANDARD = "ollama:gemma4:12b"  # until the owner picks one: it answered best about the notes
 POINTER = "hf.co/mradermacher/GUI-Owl-1.5-8B-Instruct-GGUF:Q4_K_M"  # finds a place in a picture for core/free.py. It can't talk, so it can't be chosen
 OTHER_PROGRAMS_GB = 2.4  # what Windows and open programs normally take on this PC
@@ -88,10 +93,15 @@ def local(graphics_gb: float | None = None) -> list[dict]:
 
 def cloud(db: sqlite3.Connection) -> list[dict]:
     """The Claude models, marked not ready until the owner has signed in."""
-    names = json.loads(get(db, "claude.models", "null")) or CLAUDE_NAMES
     ready = get(db, "claude.signed_in") == "yes"
-    return [{"id": f"claude:{n}", "name": n, "logo": "claude", "where": "cloud", "ready": ready,
-             "why_not": None if ready else "Not signed in to Claude yet"} for n in names]
+    one = lambda n, label, family, version: {"id": f"claude:{n}", "name": n, "label": label, "family": family, "version": version, "logo": "claude", "where": "cloud", "ready": ready,
+                                             "why_not": None if ready else "Not signed in to Claude yet"}
+    out = [one(n, n.capitalize(), n.capitalize(), "Newest") for n in CLAUDE_NAMES]
+    for family, names in CLAUDE_VERSIONS.items():
+        for n in names:
+            version = re.sub(r"-\d{8}$", "", n).removeprefix(f"claude-{family}-").replace("-", ".")
+            out.append(one(n, f"{family.capitalize()} {version}", family.capitalize(), version))
+    return out
 
 
 AUTO = "auto"

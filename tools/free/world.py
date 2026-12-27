@@ -145,7 +145,14 @@ class FreeWorld(World):
         self.binned: list[Path] = []
         self.corvus.recycle = self.recycle
         if BOX.is_file():
-            box = Box()
+            for left in range(9, -1, -1):  # two measurements at the same time may both be making it
+                try:
+                    box = Box()
+                    break
+                except OSError:
+                    if not left:
+                        raise
+                    time.sleep(.3)
             self.bench = Bench(box.launch, box.end, box.allow)
             self.corvus.run_boxed, self.corvus.kill_box = self.bench.run, self.bench.kill
 

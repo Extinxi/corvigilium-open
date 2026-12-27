@@ -3,6 +3,7 @@
 `media` and `inside` are the ways in, given from outside so this can be tested without Windows.
 """
 import re
+import time
 from difflib import SequenceMatcher
 from urllib.parse import quote
 
@@ -90,6 +91,17 @@ class Control(PC):
         """The saved playlists and albums in the list on the left."""
         return [x for x in w.every("link") if x.name and re.search(r"/(?:playlist|album)\?|[?&]type=(?:playlist|album)\b", x.value)]
 
+    def playlists(self) -> list[str]:
+        """Names of the saved playlists, only when Liner is open already. Looked up at most every ten minutes."""
+        at, names = self.__dict__.get("_lists", (0, []))
+        if names and time.monotonic() - at < 600:
+            return names
+        app = next((a for a in self.programs.apps if cards.plain(a["name"]) == "liner"), None)
+        there = self.pc.windows_of(app) if app else []
+        names = list(dict.fromkeys(x.name for x in self._saved(self.inside(there[0])))) if there else []
+        self._lists = (time.monotonic(), names)
+        return names
+
     def _liner_play_playlist(self, name="", artist=""):
         w = self._liner()
         if not w:
@@ -109,7 +121,7 @@ class Control(PC):
                 if r:
                     return r
         if self.no_words_out:
-            return Result(False, f"{name} isn't among your saved ones. Local only is on, so I don't search for it")
+            return Result(False, f"{name} isn't among your saved ones. Local only is on, so I don't search for it", list(dict.fromkeys(x.name for x in saved))[:20])
         return self._play_found(w, name, artist)
 
     def _play_saved(self, w, link, artist):

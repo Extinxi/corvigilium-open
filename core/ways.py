@@ -46,6 +46,12 @@ def name_of(db, words: str) -> str | None:
     return None
 
 
+def nearest(db, words: str) -> str:
+    """The way that fits "watching a film tonight", or the words as they are. For a sentence that was understood to ask for one."""
+    told = f" {cards.plain(words)} "
+    return name_of(db, words) or next((n for n in [*saved(db), *READY] if any(f" {cards.plain(w)} " in told for w in (n, *ALSO.get(n, ())))), words)
+
+
 def asked(db, text: str) -> tuple[str, str] | None:
     """(start, save or back, name) for what can be read without a model."""
     text = text.strip(" .!?")

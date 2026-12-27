@@ -24,7 +24,7 @@ class Ears:
     """The microphone and the speech model: records between open() and close(), and turns the sound into text."""
     def __init__(self, sound=None, model=None):
         self._sound, self.model = sound, model
-        self._lock = threading.Lock()
+        self._lock, self._one = threading.Lock(), threading.Lock()
         self._stream, self._parts, self._size = None, [], 0
 
     def load(self) -> None:
@@ -68,6 +68,11 @@ class Ears:
             self._parts.append(data[:, 0].copy())
             self._size += len(data)
 
+    def so_far(self) -> np.ndarray:
+        """What was said since the microphone opened, while it is still open."""
+        parts = list(self._parts)
+        return np.concatenate(parts) if parts else np.zeros(0, np.float32)
+
     def close(self) -> np.ndarray:
         with self._lock:
             stream, self._stream = self._stream, None
@@ -84,7 +89,14 @@ class Ears:
         if len(sound) < RATE * 0.3 or np.abs(sound).max() < QUIET:
             return ""
         self.load()
-        return str(self.model.recognize(sound, sample_rate=RATE)).strip()
+        with self._one:
+            return str(self.model.recognize(sound, sample_rate=RATE)).strip()
+
+
+def paused(sound: np.ndarray, seconds: float = 0.2) -> bool:
+    """Whether the end is much quieter than the talk before it."""
+    end = sound[-int(RATE * seconds):]
+    return len(sound) > RATE // 2 and float(np.sqrt(np.mean(end ** 2))) < max(float(np.sqrt(np.mean(sound ** 2))) * 0.15, QUIET / 4)
 
 
 class Pieces:
@@ -94,8 +106,8 @@ class Pieces:
     otherwise. Without it, 0.7 seconds of silence ends it."""
     BLOCK = RATE // 20  # 50 ms
 
-    def __init__(self, done=None):
-        self.done = done
+    def __init__(self, done=None, early=None):
+        self.done, self.early = done, early  # early is told of a pause of 0.2 seconds, before anybody knows whether it is the end
         self.floor, self.kept, self.before, self.quiet, self.rest = 0.004, [], [], 0, np.zeros(0, np.float32)
 
     def _over(self) -> bool:
@@ -121,6 +133,8 @@ class Pieces:
             if self.kept:
                 self.kept.append(block)
                 self.quiet = 0 if speaks else self.quiet + 1
+                if self.early and self.quiet == 4 and len(self.kept) > 20:
+                    self.early(np.concatenate(self.kept))
                 if self._over() or len(self.kept) > (30 if self.done else 15) * 20:
                     done.append(np.concatenate(self.kept))
                     self.kept, self.before, self.quiet = [], [], 0

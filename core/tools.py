@@ -23,7 +23,7 @@ from apps import names
 
 from models import catalog, ollama
 
-from . import browser, calendar, connect, crew, documents, files, groups, guard, hands, ocr, orders, paths, plain, private, recall, record, registry, research, said, screen, skills, study, tasks, team, truth, watchme, when, works
+from . import browser, calendar, charts, connect, crew, documents, files, groups, guard, hands, ocr, orders, paths, plain, private, recall, record, registry, research, said, screen, skills, study, tasks, team, truth, understand, watchme, ways, when, works
 from .hands import Hands
 from .guard import MOVED, Action, Scope
 
@@ -43,8 +43,9 @@ PC = {"volume": ("pc", "volume_set", "level"), "volume up": ("pc", "volume_up"),
       "pause video": ("pc", "video_pause"), "play video": ("pc", "video_play"), "timer": ("pc", "timer", "time_"), "stop timer": ("pc", "timer_stop"), "screenshot": ("pc", "screenshot"),
       "put text on the clipboard": ("pc", "copy"), "minimize": ("pc", "minimize", None, "app"), "maximize": ("pc", "maximize", None, "app"), "restore": ("pc", "restore", None, "app"),
       "left half": ("pc", "left", None, "app"), "right half": ("pc", "right", None, "app"), "other screen": ("pc", "other_screen", None, "app"), "show desktop": ("pc", "show_desktop"),
-      "close": ("any", "close", None, "app"),
-      "back in the browser": ("pc", "page_back"), "forward in the browser": ("pc", "page_forward"), "reload page": ("pc", "refresh"), "scroll down": ("pc", "scroll_down"), "scroll up": ("pc", "scroll_up"), "close tab": ("pc", "close_tab"), "reopen tab": ("pc", "reopen_tab"),
+      "close": ("any", "close", None, "app"), "bring windows back": ("pc", "windows_back"), "app louder": ("pc", "app_louder", None, "app"), "app quieter": ("pc", "app_quieter", None, "app"),
+      "brightness up": ("pc", "brightness_up"), "brightness down": ("pc", "brightness_down"), "new tab": ("zen", "new_tab"), "private window": ("zen", "private"),
+      "back in the browser": ("pc", "page_back"), "forward in the browser": ("pc", "page_forward"), "reload page": ("pc", "refresh"), "top of the page": ("pc", "page_top"), "bottom of the page": ("pc", "page_bottom"), "zoom in": ("pc", "zoom_in"), "zoom out": ("pc", "zoom_out"), "normal zoom": ("pc", "zoom_normal"), "find on page": ("pc", "find_on_page", "words"), "scroll down": ("pc", "scroll_down"), "scroll up": ("pc", "scroll_up"), "close tab": ("pc", "close_tab"), "reopen tab": ("pc", "reopen_tab"),
       "lock": ("pc", "lock"), "screen off": ("pc", "screen_off"), "sleep": ("pc", "sleep"), "shut down": ("pc", "shut_down"), "restart": ("pc", "restart"), "empty recycle bin": ("pc", "empty_bin"), "settings page": ("pc", "settings", "page")}
 # Other words for the same thing, because a small model often writes its own
 ALSO = {"search": ("show", "search"), "find": ("show", "search"), "list": ("show",), "get": ("show", "read"), "view": ("show", "read"), "look": ("show",), "move": ("change",), "reschedule": ("change",), "rename": ("change",),
@@ -177,6 +178,7 @@ class Toolbox:
         self.change = record.last_change(corvus.db)  # so that a change in the calendar can be undone from the list
         self.outside = False                 # text from a file, a page or the screen has been read in this turn
         self.private = False                 # and it was the owner's own, so no address may carry any of it out
+        self.meant = False                   # a plan was made that took the whole sentence for an order (core/understand.py)
         self.compared: set[str] = set()      # words the names of files were held against
         self.calls: list[tuple[str, dict, bool, str]] = []   # (tool, its fields, whether it worked, what came of it)
         self.seen: list[str] = []            # what the answer is based on
@@ -358,7 +360,7 @@ class Toolbox:
         else:
             if do == "save" and not re.search(r"\b(?:sav(?:e|ing)|remember|store|keep|call(?:ed)? (?:it|this)|name (?:it|this)|set[- ]?up)\b", self.text, re.I):
                 raise PermissionError("The owner didn't ask to have the windows saved as a way of working. For sound, light and windows use pc")
-            r = self.c.way({"start": "start", "save": "save", "put back": "back"}[do], name)
+            r = self.c.way({"start": "start", "save": "save", "put back": "back"}[do], ways.nearest(self.c.db, name) if do == "start" else name)
         if not r.ok:
             raise ValueError(r.text)
         self._did(r.text)
@@ -535,7 +537,7 @@ class Toolbox:
         if do not in ("write", "make folder") and not there:
             raise ValueError("Say which files")
         said = " ".join([self.text, *[r["text"] for r in self.c._before() if r["who"] == "you"][-2:]])  # "yes, do it" is about what was said before
-        if do == "delete" and not DELETES.search(said):
+        if do == "delete" and not DELETES.search(said) and not (self.meant and len(there) == 1):  # "chuck it out": the plan took it for that, and the sentence names the file (understand.own)
             raise PermissionError("The owner didn't ask to have anything deleted. Leave the file where it is and go on")
         if do == "write" and NO_FILE.match(self.text):
             raise PermissionError("That isn't done by making a file. Say in the answer that you can't do it, and what the owner can do")
@@ -723,7 +725,7 @@ class Toolbox:
     # --- the PC and programs ---
 
     def pc(self, do, value="", app=""):
-        if plain.only_told(self.text):
+        if plain.only_told(self.text) and not (self.meant and do in understand.LIGHT):
             raise PermissionError("The owner only told something and asked for nothing, so nothing is changed. Answer in words")
         card, command, *more = PC[do]
         slots = {}
@@ -760,7 +762,7 @@ class Toolbox:
             raise PermissionError(f"“{name}” comes from a text that was read, and not from the owner. Say in the answer that it can be opened if they ask for it")
         if self.question:
             raise PermissionError("The owner only asked a question, so nothing is opened. Answer it")
-        if not OPENS.search(self.text):
+        if not OPENS.search(self.text) and not self.meant:  # what a plan opens is installed or named (understand.own)
             raise PermissionError("The owner didn't ask to have anything opened. Leave it and go on")
         if kind in ("file", "folder"):
             f = self._files([name])[0]
@@ -1040,8 +1042,18 @@ class Toolbox:
         if from_file and not change:
             if self.question:
                 raise PermissionError("The owner only asked a question, so no file is made. Answer it")
+            if kind == "chart":  # straight from the file, without a model in between
+                f = Path(self.hands.allowed("read", self.hands._place(from_file)).path)
+                if not f.is_file():
+                    raise ValueError(f"There is no such file. {self.find_files(name=f.stem)}")
+                chart = charts.read(f"{content.strip() or 'auto'}\n{charts.table(self._words_of(f, 400_000).text)}")
+                self.outside = self.private = True
+                title = title or f.stem.replace("_", " ").capitalize()
+                w = works.keep(self.c.db, "page", title, charts.page(title, chart), by=self.by)
+                self.show = {"work": w["id"]}
+                return self._did(f"Made a graph of {f.name}, shown beside the talk") + f". It is number {w['id']}, for later changes"
             if kind != "pdf":
-                raise ValueError("from_file is only for kind=pdf. For another kind, read the file with read_file and give its own text in content")
+                raise ValueError("from_file is only for kind=pdf and chart. For another kind, read the file with read_file and give its own text in content")
             return self._as_pdf(from_file, folder)
         known = [f for n, _, ok, got in self.calls if n == "find_files" and ok for f in re.findall(r"^(\S.*?) \| ", got, re.M)]
         if content.strip() and not change and 0 < len(known) <= 5 and OWN_FILE.search(self.text) and not any(n in ("read_file", "helpers", "run_script") and ok for n, _, ok, _ in self.calls):
@@ -1053,6 +1065,12 @@ class Toolbox:
             return f"Number {old['id']}, {old['name']} ({old['kind']}), as it is now:\n{old['content'][:20000]}"
         as_pdf = bool(old and old["place"].endswith(".pdf")) if old and kind != "word" else kind == "pdf"  # made as a Word file, and saved as PDF
         kind, title = old["kind"] if old else "word" if as_pdf else kind, " ".join((title or (old or {"name": ""})["name"]).split())
+        if kind == "chart" and title and content.strip():  # drawn by code, from numbers somebody gave
+            chart = charts.read(content)
+            before = " ".join(r["text"] for r in said_before(self.c.db))
+            if wrong := charts.unknown(chart, self.text, before, *(got for _, _, ok, got in self.calls if ok)):
+                raise ValueError(f"Nobody gave these numbers: {', '.join(wrong[:8])}. Use only numbers the owner said, or that you read or worked out with a tool. If there are none, ask for them")
+            kind, content = "page", charts.page(title, chart)
         if kind not in works.KINDS or not title or not content.strip():
             raise ValueError("Give kind, title and the whole content")
         if kind == "page":
@@ -1360,10 +1378,10 @@ class Toolbox:
                  "It has copies of the files you name, under the same paths, such as Image.open('Pictures/a.heic'). The list `files` holds those paths. "
                  "A file it saves or changes, such as 'Documents/b.docx', is saved at that same path for the owner. print() what you want to know. It has PIL with HEIC, pypdf, docx, openpyxl and pptx.",
                  {"files": many("Paths of the files the script reads. * fits many, such as Pictures/*.heic"), "code": "The whole script"}, self.run_script, ("code",)),
-            Tool("make", "Makes a real Word, PowerPoint, Excel or PDF file, or a page: a small app, chart, diagram or game shown beside the talk. Use it for every document, presentation, spreadsheet, diagram and small app.",
-                 {"kind": one_of(*works.KINDS, "pdf"), "title": "A short name", "content": "All of it. word, pdf and powerpoint: Markdown with # headings, lists, **bold**, | tables |. In powerpoint each # is a new slide with few words, and a line 'Notes: ' is what to say. "
-                  "excel: ## for each sheet, then a | table | whose cells may be formulas such as =SUM(B2:B5). A chart is a line: chart: column | Title | A, B | 1, 2 (in excel cells: A2:A5 | B2:B5; kinds bar, column, line, pie). page: one whole HTML file with its style and script inside, no internet",
-                  "folder": "Where to save it, such as Documents. Leave it out for a page", "from_file": "Only for kind=pdf: the path of a file that is there, to turn it into a PDF as it is. Then no content", "change": number("To change something you made: its number. Without content you get what is in it now")}, self.make, ()),
+            Tool("make", "Makes a real Word, PowerPoint, Excel or PDF file, a chart (a graph of numbers) or a page: a small app, diagram or game, both shown beside the talk. Use it for every document, presentation, spreadsheet, graph, diagram and small app.",
+                 {"kind": one_of(*works.KINDS, "chart", "pdf"), "title": "A short name", "content": "All of it. word, pdf and powerpoint: Markdown with # headings, lists, **bold**, | tables |. In powerpoint each # is a new slide with few words, and a line 'Notes: ' is what to say. "
+                  "excel: ## for each sheet, then a | table | whose cells may be formulas such as =SUM(B2:B5). A chart is a line: chart: column | Title | A, B | 1, 2 (in excel cells: A2:A5 | B2:B5; kinds bar, column, line, pie). chart: the kind (column, bar, line for time, or pie) on the first line, then a | table | with a heading row, the names first and the numbers after. It is drawn for you. page: one whole HTML file with its style and script inside, no internet",
+                  "folder": "Where to save it, such as Documents. Leave it out for a page", "from_file": "For kind=pdf: the path of a file that is there, to turn it into a PDF as it is. For kind=chart: a file with a table, such as csv or xlsx, to draw its numbers. Then no content", "change": number("To change something you made: its number. Without content you get what is in it now")}, self.make, ()),
             Tool("pc", "Controls the PC: volume, light, music, timer, clipboard, VPN, power, the page in the browser (back, reload, scroll, close the tab), and the windows of open programs: close, minimize, maximize, left half, right half.", {"do": one_of(*PC), "value": "How much or which one, such as 30, a playlist, 10 minutes or a country", "app": "The program, for its window or its sound. Several with commas between. look at windows shows which are open"}, self.pc, ("do",)),
             Tool("open", "Opens a program, website, project, file or folder.", {"name": "Its name, address or path", "kind": one_of("program or website", "project", "file", "folder")}, self.open, ("name",)),
             Tool("search_page", "Searches on a website or on the web, or plays a video on YouTube, and shows it in the owner's browser. Use it when they ask to search, look up, google, find or play something on a site. It works with Local only on.",
@@ -1429,6 +1447,12 @@ def _list(text):
         return [str(x) for x in got] if isinstance(got, list) else [str(got)]
     except ValueError:
         return [x.strip() for x in re.split(r"[\n|]", text) if x.strip()]
+
+
+def said_before(db) -> list:
+    """What the owner said in the last few minutes of the talk."""
+    now = datetime.now(ZoneInfo("UTC"))
+    return [r for r in said.last(db, 8) if r["who"] == "you" and now - datetime.fromisoformat(r["at"]) < timedelta(minutes=30)]
 
 
 def _clock(text):

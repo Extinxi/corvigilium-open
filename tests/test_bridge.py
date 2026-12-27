@@ -73,6 +73,7 @@ class BridgeTest(World):
 
     def test_stop_while_answering(self):
         started, go = threading.Event(), threading.Event()
+        self.ui._corvus.meaning = None  # stopping while it plans is in test_understand.py
 
         def slow():
             started.set()

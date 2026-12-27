@@ -134,22 +134,26 @@ ${W.there && html`<h2>Your screen</h2>${flip(`data-watch="${W.on ? 0 : 1}"`, 'Se
 const mark = logo => { if (logo === 'auto') return raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h5c4 0 3-6 8-6h4M8 12c4 0 3 6 8 6h4M17.5 3L21 6l-3.5 3M17.5 15l3.5 3-3.5 3"/></svg>'); const f = FRAME[logo], art = ICONS[logo === 'openai' ? 'codex' : logo]; if (!f || !art) return raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>'); const [x, y, z, l] = f; return raw(`<svg viewBox="${x - z / 2} ${y - z / 2} ${z} ${z}" fill="currentColor" fill-rule="evenodd" aria-hidden="true"${l ? ` stroke="currentColor" stroke-width="${l}" stroke-linejoin="round"` : ''}>${art}</svg>`); };
 let picking = null, wakingUp = false, lastBy = '';
 const groups = () => { const g = new Map(); for (const m of Models.models) g.set(m.logo, [...(g.get(m.logo) ?? []), m]); return g; }, chosen = () => Models.models.find(m => m.id === Models.chosen), able = L => L.some(m => m.ready);
-const called = m => m.name.replace(/^.*\//, '').replace(/-GGUF\b/i, '');  // without the address it was fetched from
+const called = m => m.label ? m.version === 'Newest' ? `${m.label}, the newest` : m.label : m.name.replace(/^.*\//, '').replace(/-GGUF\b/i, '');  // without the address it was fetched from
 const about = m => [m.where === 'local' ? 'on this PC' : m.why_not, m.note].filter(Boolean).join(', ');
 const can = m => m.id === 'auto' ? 'Uses what this PC can handle' : m.where !== 'local' ? 'Runs at Claude, so it needs the internet' : [m.fits === false ? (m.note || 'slower').replace(/^./, x => x.toUpperCase()) : m.fits ? 'Runs well on this PC' : 'On this PC', m.speed && `about ${Math.round(m.speed * 45)} words a minute`, `${m.size_gb} GB`, m.sees && 'sees pictures'].filter(Boolean).join(', ');
 const stay = m => { if (!m) return put($('stay'), html`<b>${Models.problems[0] ?? 'No model chosen'}</b>`); if (m.id === 'auto') return put($('stay'), html`<b>Auto</b>${lastBy ? 'used ' + lastBy : 'picks the best model'}`); put($('stay'), html`${m.where === 'local' && ic('lock')}<b>${called(m)}</b>${m === chosen() && wakingUp ? 'waking up' : about(m)}`); };
 function models() {
   const G = groups(), now = chosen(); put($('models'), [...G].map(([logo, L]) => html`<button data-m="${logo}" class="${able(L) ? '' : 'off'}" aria-pressed="${logo === now?.logo}" aria-expanded="${logo === picking}" aria-label="${MAKERS[logo] ?? logo}" title="${logo === 'auto' ? 'Auto' : MAKERS[logo] ?? logo}">${mark(logo)}</button>`)); stay(now);
-  const L = G.get(picking), el = $('pick'); el.hidden = !L; $('stay').style.visibility = L ? 'hidden' : ''; if (L) put(el, html`<h2>${MAKERS[picking] ?? picking}</h2>${L.map(m => html`<button data-pick="${m.id}" aria-pressed="${m === now}"><b>${called(m)}</b><span>${m.ready ? about(m) : m.logo === 'claude' ? 'Sign in to use it' : m.why_not}</span>${m === now && ic('check')}</button>`)}`);
+  const L = G.get(picking), el = $('pick'); el.hidden = !L; $('stay').style.visibility = L ? 'hidden' : ''; if (L) put(el, html`<h2>${MAKERS[picking] ?? picking}</h2>${L[0].family ? html`${[...new Set(L.map(m => m.family))].map(f => html`<div class="fam" role="group" aria-label="${f}"><b>${f}</b><div>${L.filter(m => m.family === f).map(m => html`<button data-pick="${m.id}" aria-pressed="${m === now}" aria-label="${called(m)}">${m.version}</button>`)}</div></div>`)}${!able(L) && html`<p>Choose one to sign in</p>`}` : L.map(m => html`<button data-pick="${m.id}" aria-pressed="${m === now}"><b>${called(m)}</b><span>${m.ready ? about(m) : m.why_not}</span>${m === now && ic('check')}</button>`)}`);
 }
 async function loadModels() { Models = await ask('models'); models(); }
 async function wakeModel() { const t = setTimeout(() => { wakingUp = true; stay(chosen()); }, 700); try { await ask('wake'); } catch { } clearTimeout(t); wakingUp = false; await loadModels().catch(() => {}); }
 async function choose(id) {
-  const m = Models.models.find(m => m.id === id); picking = null;
+  clearTimeout(hoverT); const m = Models.models.find(m => m.id === id); picking = null;
   try { if (!m.ready && m.logo === 'claude') { note(await ask('sign_in')); } await ask('choose_model', id); } catch (e) { quiet(e); }
   await loadModels(); if (sheet.what === 'models') sheet('models', id).catch(quiet); wakeModel();
 }
-$('models').onpointerover = e => { const b = e.target.closest('button'); if (b && e.pointerType === 'mouse') { const L = groups().get(b.dataset.m); stay(L.find(m => m === chosen()) ?? L.find(m => m.ready) ?? L[0]); } }; $('models').onpointerleave = () => stay(chosen());
+// Resting the mouse on a maker opens its versions. The list waits a moment before it closes, so the way down to it isn't a race.
+let hoverT = 0; const hoverOn = (logo, wait) => { clearTimeout(hoverT); hoverT = setTimeout(() => { if (picking === logo) return; picking = logo; models(); }, wait); };
+$('models').onpointerover = e => { const b = e.target.closest('button'); if (b && e.pointerType === 'mouse') { const L = groups().get(b.dataset.m); stay(L.find(m => m === chosen()) ?? L.find(m => m.ready) ?? L[0]); hoverOn(b.dataset.m, picking ? 90 : 160); } };
+$('models').onpointerleave = e => { stay(chosen()); if (e.pointerType === 'mouse') hoverOn(null, 450); };
+$('pick').onpointerenter = () => clearTimeout(hoverT); $('pick').onpointerleave = e => { if (e.pointerType === 'mouse' && !$('pick').contains(document.activeElement)) hoverOn(null, 450); };
 
 const all = () => { dash(); place(); where(); if (inUni) fill(); };
 
@@ -199,7 +203,7 @@ document.addEventListener('click', e => {
   else if (d.yes || d.no) { b.disabled = true; if (sheet.what === 'change') shut(); ask('answer', +(d.yes || d.no), !!d.yes).then(r => { if (r) reply({ text: r }); }).catch(quiet).finally(() => look().catch(quiet)); }
   else if (d.undo) { b.disabled = true; ask('undo_job', +d.undo).then(r => { note(`Put back ${r.back.length} file${r.back.length === 1 ? '' : 's'}` + (r.left.length ? `. Left alone, because they were changed later: ${r.left.join(', ')}` : '')); if (sheet.what === 'record') return sheet('record'); }).catch(quiet).finally(() => look().catch(quiet)); }
   else if (d.h) page(d.h);
-  else if (d.m) { picking = picking === d.m ? null : d.m; models(); document.querySelector(`#models [aria-expanded=true]`)?.focus({ preventScroll: true }); } else if (d.pick) choose(d.pick);
+  else if (d.m) { clearTimeout(hoverT); picking = picking === d.m && !b.matches(':hover') ? null : d.m; models(); document.querySelector(`#models [aria-expanded=true]`)?.focus({ preventScroll: true }); } else if (d.pick) choose(d.pick);
   else if (d.wake) { goalFor = goalFor?.agent === d.wake ? null : { home: h.id, agent: d.wake }; where(); }
   else if (d.send) { const agent = LOOK.who; page(d.send); goalFor = { home: d.send, agent }; where(); }
   else if (d.who) { const a = HUB.agents.find(a => a.id === d.who); if (a.at) page(a.at); else { LOOK.who = LOOK.who === a.id ? null : a.id; where(); } }
@@ -312,6 +316,7 @@ async function news() {
   if (!document.hidden) try {
     const n = await ask('newer', lastEvent); nameOn = n.voice.name; if (JSON.stringify(n.crew) !== JSON.stringify(Crew)) { Crew = n.crew; if (inUni) fill(); } $('update').hidden = !n.update; $('sees').hidden = !n.sees; $('hears').hidden = !n.voice.hears; version = n.version; if (busy) { if (n.step) $('hint').textContent = n.step; if (n.writing) { put($('answer'), html`<div class="a">${md(n.writing)}</div>`); $('answer').classList.toggle('long', n.writing.length > 260 || MARKS.test(n.writing)); } } local = n.local_only; bad = 0;
     if (!held && !busy && state !== n.voice.state) { state = n.voice.state; face(); }
+    if (n.voice.so_far && !busy) { answerNow = null; $('said').textContent = n.voice.so_far; showReply(); } // the words while they are said
     if (n.spoken && spokenN !== null && n.spoken.n !== spokenN && !busy) reply({ ...n.spoken.reply, asked: n.spoken.heard }); // said with the key, or by its name
     else if (n.said > saidN && saidN && !busy && !held) { const t = (await ask('talk')).at(-1); if (t?.who === 'corvus') note(t.text); refreshDays(); }
     spokenN = n.spoken?.n ?? 0; saidN = Math.max(saidN, n.said);

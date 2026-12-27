@@ -21,7 +21,9 @@ Both pictures show the invented example that comes with it.
 
 ## What it does
 
-- **Understands your own words.** Surely known commands run at once in code. Everything else goes to a model that works with a small set of tools until it is done, and code checks each step. The model is local, through Ollama.
+- **Understands your own words.** Short, surely known commands run at once in code. A longer sentence is first understood as a whole: a local model sees what is open and says what you mean, as a few ready steps, and code does them and checks each one. What no step fits goes to a model that works with a small set of tools until it is done. The models are local, through Ollama.
+- **Begins while you talk.** Your words are shown as you say them, and at a short pause it already works out what you mean. Nothing is done before you let go of the key.
+- **Draws graphs** from numbers you say or from a table in a file. Code draws them, and a number that nobody gave is refused.
 - **Does what you ask on the PC.** Files, documents, windows, sound and the calendar, with undo. It asks once before paying, installing, deleting for good, sending or publishing.
 - **Remembers, and shows where from.** One search over facts, your talk, notes and chosen folders, by words and by meaning. When it finds nothing, it should say so.
 - **Sees the window in front when you ask**, can show you where to click, and can take over the mouse and keyboard. Moving the mouse pauses it, and Esc twice ends it. Right in about four of five tasks, so watch it.

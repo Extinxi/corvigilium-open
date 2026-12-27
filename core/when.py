@@ -30,11 +30,11 @@ FOR = re.compile(rf"\bfor (?:(?P<half>half an hour)|(?P<n>an|{HOUR}) (?P<unit>ho
 PART = re.compile(r"\b(?P<late>(?:in the |on the )?(?:afternoon|evening)|tonight)\b|\b(?:in the )?morning\b", re.I)
 DAY = re.compile(
     rf"\b(?:(?P<after>(?:the )?day after tomorrow)|(?P<tomorrow>tomorrow)|(?P<today>today|tonight)"
+    rf"|(?:on )?(?:(?:{_any(DAYS)}),? )?(?:the )?(?P<d1>\d{{1,2}})(?:st|nd|rd|th|\.)? (?:of )?(?P<mo1>{_any(MONTHS)})(?: (?P<y1>\d{{4}}))?"  # "Monday 4 January" is that date
+    rf"|(?:on )?(?:(?:{_any(DAYS)}),? )?(?P<mo2>{_any(MONTHS)}) (?:the )?(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?(?!:)(?: (?P<y2>\d{{4}}))?"
+    rf"|(?:(?:on )?(?:{_any(DAYS)}),? (?:the )?(?=\d+[snrt])|on (?:the )?|the (?=\d+[snrt]))(?P<d3>\d{{1,2}})(?:st|nd|rd|th|\.)"
     rf"|(?P<every>every |each )?(?P<next>next )?(?:on |this )?(?P<weekday>{_any(DAYS)})s?"
     rf"|(?P<daily>every day)"
-    rf"|(?:on )?(?:the )?(?P<d1>\d{{1,2}})(?:st|nd|rd|th|\.)? (?:of )?(?P<mo1>{_any(MONTHS)})(?: (?P<y1>\d{{4}}))?"
-    rf"|(?:on )?(?P<mo2>{_any(MONTHS)}) (?:the )?(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?(?!:)(?: (?P<y2>\d{{4}}))?"
-    rf"|(?:on (?:the )?|the (?=\d+[snrt]))(?P<d3>\d{{1,2}})(?:st|nd|rd|th|\.)"
     rf"|in (?P<days>\d{{1,2}}|{_any(NUMBERS)}) (?P<step>days?|weeks?))(?!\w)", re.I)
 
 

@@ -18,6 +18,7 @@ class Result:
     confirm: tuple | None = None  # (command, slots, question) that needs a yes first
     look: tuple | None = None  # (picture, question) for a local model that can see
     use: tuple | None = None   # (window, app, task) for the steps in core/route.py
+    by_mouse: bool = False     # it has no name to press, but it can be looked for and clicked
     left_pc: bool = False      # words were sent to the internet
 
 

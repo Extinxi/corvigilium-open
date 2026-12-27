@@ -8,6 +8,12 @@ NOW = datetime(2026, 12, 26, 13, 0)  # a Saturday
 
 
 class WhenTest(unittest.TestCase):
+    def test_a_weekday_with_a_date_is_that_date(self):
+        now = datetime(2026, 12, 27, 12)
+        for text in ("dentist on Monday 4 January at 10", "dentist monday the 4th of january at 10", "dentist on monday, january 4 at ten", "dentist on Monday the 4th at 10"):
+            self.assertEqual(str(when.find(text, now).day), "2027-01-04", text)
+        self.assertEqual(str(when.find("football on monday 10 am", now).day), "2026-12-28")
+
     def test_days_and_times(self):
         for text, starts, ends, rest in (
                 ("Math test Thursday at ten", "2026-12-31T10:00", None, "Math test"),

@@ -12,7 +12,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from core import backup, better, calendar, checkup, connect, crew, db, files, groups, guard, hands, helps, index, jobs, log, memory, orders, own, paths, plain, record, registry, said, screen, shared, tasks, team, truth, version, worker, works
+from core import backup, better, calendar, checkup, connect, crew, db, files, groups, guard, hands, helps, index, jobs, log, memory, orders, own, paths, plain, record, registry, said, screen, shared, tasks, team, truth, understand, version, worker, works
 from core.route import Corvus
 from models import catalog, claude, ollama
 
@@ -57,6 +57,7 @@ class Bridge:
         self._corvus.control.tell_later = self._tell_later
         self._corvus.recycle = recycle
         self._corvus.rewrite = plain.rewrite
+        self._corvus.meaning = understand.plan
         if engine:
             engine.tell = self._tell_later
             self._corvus.eyes = engine.eyes
@@ -174,7 +175,7 @@ class Bridge:
         """New events, and a number that goes up when notes or the checkup changed without one."""
         said_last = self._db.execute("SELECT coalesce(max(id),0) FROM said").fetchone()[0]
         return {"fresh": self._fresh(), "events": log.newer_than(self._db, int(last)), "said": said_last,
-                "voice": {"state": self._voice.state, "name": self._voice.name_on, "hears": self._voice.hears} if self._voice else {"state": "off", "name": False, "hears": False},
+                "voice": {"state": self._voice.state, "name": self._voice.name_on, "hears": self._voice.hears, "so_far": self._voice.so_far if self._voice.state == "listening" else ""} if self._voice else {"state": "off", "name": False, "hears": False, "so_far": ""},
                 "local_only": shared.local_only(self._db), "sees": bool(self._engine and self._engine.eyes and self._engine.eyes.watching), "spoken": self._heard, "step": self._step, "crew": list(crew.LIVE), "writing": self._writing,
                 "version": version.STARTED, "update": version.here() not in ("", version.STARTED)}
 

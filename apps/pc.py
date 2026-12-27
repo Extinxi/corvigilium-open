@@ -701,6 +701,28 @@ class PC:
     def _pc_scroll_up(self):
         return self._in_browser(0x21, says="Scrolled up")
 
+    def _pc_page_top(self):
+        return self._in_browser(0x24, says="At the top")
+
+    def _pc_page_bottom(self):
+        return self._in_browser(0x23, says="At the bottom")
+
+    def _pc_zoom_in(self):
+        return self._in_browser(0x11, 0x6B, says="Larger")
+
+    def _pc_zoom_out(self):
+        return self._in_browser(0x11, 0x6D, says="Smaller")
+
+    def _pc_zoom_normal(self):
+        return self._in_browser(0x11, 0x60, says="Normal size")
+
+    def _pc_find_on_page(self, words):
+        r = self._in_browser(0x11, 0x46, says=f"Looking for {words} on the page")
+        if r.ok:
+            time.sleep(0.2)  # the browser's own search field opens
+            self.machine.write(" ".join(words.split()))
+        return r
+
     def _pc_refresh(self):
         return self._in_browser(0x74, says="Loaded the page again")
 
@@ -729,7 +751,7 @@ class PC:
         if not program or program in CLOSED:
             return None, Result(False, f"I never use the buttons in {name}")
         if program in WEB:
-            return None, Result(False, "I don't press things on web pages by myself. Say “take over and press” and what to press, then I use your mouse for it")
+            return None, Result(False, "I don't press things on web pages by myself. Say “take over and press” and what to press, then I use your mouse for it", by_mouse=True)
         return window, name
 
     def _pc_press(self, button, app=""):
@@ -740,7 +762,7 @@ class PC:
         hits = cards.pick(button, {i: [t.name] for i, (kind, t) in enumerate(things) if kind != "field" and t.name})
         names = {things[i][1].name for i in hits}
         if len(names) != 1:
-            return Result(False, "Which one?" if names else f"I don't see {button} in {name}", sorted(names)[:6], waits="button" if names else None)
+            return Result(False, "Which one?" if names else f"I don't see {button} in {name}", sorted(names)[:6], waits="button" if names else None, by_mouse=not names and not app)
         exact = names.pop()
         if CAREFUL.search(exact):
             return Result(True, "", confirm=("press_exact", {"window": str(window), "app": name, "button": exact}, f"Press {exact} in {name}?"))

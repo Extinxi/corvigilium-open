@@ -455,7 +455,9 @@ def main(arguments):
     ended = threading.Event()
     with suppress(ImportError):
         from voice.talk import Talk, hold_key
-        bridge._voice = Talk(answer, bridge._corvus.stop)
+        from core.ahead import Ahead
+        bridge._corvus.ahead = Ahead(bridge._corvus)
+        bridge._voice = Talk(answer, bridge._corvus.stop, ahead=bridge._corvus.ahead.begin)
         bridge._voice.mic = lambda on: screen.post(lambda: screen.tray and screen.tray.hears(on))
 
     def programs():  # so the first "open" doesn't wait for the list

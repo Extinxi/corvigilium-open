@@ -10,6 +10,8 @@ Each choice, what else was tried or looked at, and where the knowledge came from
 | [Ollama](https://ollama.com) | [llama.cpp](https://github.com/ggml-org/llama.cpp)'s own server | Tried side by side with the same model file on a 12 GB card. Speed was about the same (58 and 61 tokens a second), Ollama's first word came sooner in a talk (0.10 to 0.19 s against 0.15 to 0.57 s), and it loads and changes models by itself |
 | [qwen3.5:9b](https://huggingface.co/QWEN/Qwen3.5-9B) for orders | Larger and smaller ones | It fits a 12 GB card with room for a 16,000 token talk, and used tools best of those tried. A 27B model in 9 GB wrote 17 tokens a second against 61. Another 9B got 14 of 15 pictures right against 15, and once needed 59 s for a question about the screen |
 | One loop with thirteen tools | A command for each thing you can ask | Fixed commands caught sentences they only half understood. They are kept as short cuts, for sentences they cover completely |
+| A longer sentence is understood as a whole first | A pattern for each new wording | Each pattern helped only the wording it was made for. With new sentences from somebody who hadn't seen the code, right the first time went from 12 to 20 of 30, and the wait from 10 to 3 seconds |
+| The model picks from ready steps, and code does them | A model that writes every tool call | One short answer instead of several long ones, and it can't count a date wrong or make up a file name |
 | Tool calls without a forced format at the same time | Both together | A [published test](https://pub.towardsai.net/ollama-0-34-4-lets-qwen-think-before-json-then-blocks-the-tool-call-5-of-6-parsers-tested-8313c8dfb089) found that the format blocks the tool call for most model types |
 | Little randomness (0.2) when a form is filled in | The usual 1.0 | With full randomness, research said "nothing found" about pages that had the answer |
 | The same context size for every call | A larger one for agents | Ollama loads the whole model again when the size changes: 14 s, at every turn between an agent and the talk |
@@ -67,6 +69,7 @@ Measured with `tools/try_groups.py` on 18 requests: 15 right before these rules,
 
 | Choice | Why |
 | --- | --- |
+| It plans at a pause, before you let go of the key | It takes 0.45 s instead of 1.46 s after you let go. The plan is thrown away if you say more. The idea is from [Freefall](https://github.com/walidboulanouar/freefall) (MIT), and none of its code is used |
 | Parakeet TDT 0.6B v2, English only | A model with many languages once wrote an English sentence in Russian letters, and the answer came in Russian |
 | [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) | Good English voices on the processor, so the graphics card stays free |
 | [Smart Turn v3](https://www.daily.co/blog/announcing-smart-turn-v3-with-cpu-inference-in-just-12ms/) | Tells a pause for thought from the end of a sentence, in milliseconds on the processor |

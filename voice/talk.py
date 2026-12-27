@@ -16,12 +16,16 @@ from . import device, ears, mouth, turn, words
 
 ENOUGH = re.compile(r"\b(?:stop|wait|quiet|enough|be quiet|shut up|hold on)\b", re.I)
 SHORTEST = 0.3  # seconds. A quick tap isn't talk
+LOOKS = 0.35     # seconds between two looks at what has been said so far. Hearing a sentence takes about 0.1
 
 
 class Talk:
     """Talking by voice: holding the key, listening for the name, interruptions and the spoken answer."""
-    def __init__(self, answer: Callable, stop: Callable = lambda: None, e: ears.Ears | None = None, m: mouth.Mouth | None = None):
+    def __init__(self, answer: Callable, stop: Callable = lambda: None, e: ears.Ears | None = None, m: mouth.Mouth | None = None,
+                 ahead: Callable | None = None):
         self.answer, self.stop_answer = answer, stop
+        self.ahead = ahead                    # is told what has been heard so far at each short pause (core/ahead.py)
+        self.so_far = ""                      # the words so far, for the screen
         self.ears, self.mouth = e or ears.Ears(), m or mouth.Mouth()
         self.turn = turn.Turn()
         self.mic, self._shown = lambda on: None, False  # told each time the microphone opens or closes
@@ -68,7 +72,44 @@ class Talk:
                 threading.Thread(target=self._name_go, daemon=True).start()
                 raise
             self._held, self.state = time.monotonic(), "listening"
+            self.so_far = ""
+        if self.ahead:
+            threading.Thread(target=self._follow, args=(self._held,), name="follows the talk", daemon=True).start()
         self._sign()
+
+    def _meant(self, heard: str) -> str:
+        """What was heard, with the names right and without "Corvus" in front."""
+        return words.correct(ears.called(heard) or heard, *words.table())
+
+    def _follow(self, turn: float) -> None:
+        """While the key is held: the words so far for the screen, and at each short pause a start on understanding them. Nothing is done yet."""
+        mine = lambda: self.state == "listening" and self._held == turn
+        heard, next_look, thought = 0, 0.0, 0
+        try:
+            while mine():
+                time.sleep(0.07)
+                begun, sound = time.monotonic(), self.ears.so_far()
+                pause = ears.paused(sound) and len(sound) - thought > ears.RATE * 0.5
+                if len(sound) < ears.RATE * SHORTEST or not pause and (begun < next_look or len(sound) - heard < ears.RATE * 0.2):
+                    continue
+                heard, text = len(sound), self._meant(self.ears.understand(sound))
+                if not mine():
+                    return
+                self.so_far = text
+                if pause:
+                    thought = len(sound)
+                    if text:
+                        self.ahead(text)
+                now = time.monotonic()
+                next_look = now + max(LOOKS, 3 * (now - begun))  # at most a quarter of the time, however long the talk gets
+        except Exception as e:  # letting go works as always
+            self.problem = f"{type(e).__name__}: {e}"
+
+    def _early(self, sound: np.ndarray) -> None:
+        """A short pause after its name was said. It may go on, so this is only a start."""
+        text = ears.called(self.ears.understand(sound))
+        if text:
+            self.ahead(words.correct(text, *words.table()))
 
     def drop(self) -> None:
         """Lets go without an answer, for example when the key was part of a shortcut."""
@@ -99,7 +140,7 @@ class Talk:
             self._sign()
 
     def _answer(self, heard, let_go):
-        heard = words.correct(ears.called(heard) or heard, *words.table())
+        heard = self._meant(heard) if heard else ""
         if not heard:
             return None
         ready: queue.Queue = queue.Queue()
@@ -205,7 +246,8 @@ class Talk:
                 except queue.Full:
                     pass
         done = self.turn.done if self.turn.there() else None
-        pieces, near, looked = ears.Pieces(done), np.zeros(0, np.float32), 0.0
+        cut = lambda: ears.Pieces(done, self._early if self.ahead else None)
+        pieces, near, looked = cut(), np.zeros(0, np.float32), 0.0
         try:
             with device.opened(lambda: self.ears.sound().InputStream(samplerate=ears.RATE, channels=1, dtype="float32", callback=more)):
                 while not end.is_set():
@@ -219,7 +261,7 @@ class Talk:
                             looked = time.monotonic()
                             if self.interrupts(self.ears.understand(near)):
                                 self.mouth.stop()
-                                self.open_until, near, pieces = time.monotonic() + 7, np.zeros(0, np.float32), ears.Pieces(done)
+                                self.open_until, near, pieces = time.monotonic() + 7, np.zeros(0, np.float32), cut()
                         continue
                     near = near[:0]
                     for piece in pieces.add(sound):

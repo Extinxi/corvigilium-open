@@ -7,7 +7,11 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | Requests in free words | 38 of 40, nothing unasked, nothing falsely called done |
 | **24 new requests, written by somebody who hadn't seen the code** | **16 of 24 the first time.** 22 after the kinds of mistakes were put right |
 | **24 more, written after that** | **15 of 24 the first time.** 23 after |
-| Everyday jobs, each in three wordings | 32 of 33 |
+| **The 30 requests among 40 spoken sentences, after a sentence is understood as a whole first** | **20 of 30 the first time**, 12 with the version before |
+| **24 more, at the very end** | **21 of 24 the first time**, 15 with the version before. Nothing unasked, nothing falsely called done |
+| Wait after letting go of the key, short spoken orders | 0.45 s in the middle, 1.46 s before it began while you talk |
+| A graph from a table in a file | 3.3 s |
+| Everyday jobs, each in three wordings | 32 of 33, and 29 with the newest version. Looking things up and comparing is the weak part |
 | Questions about the window in front, ten programs | 19 of 20 (14 in the first run) |
 | Questions about added pictures | 15 of 15 |
 | Files, documents and pages | 13 of 14 |
@@ -25,7 +29,7 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | The same with the real mouse | 17 of 20, middle 16 s |
 | Stop while a model hangs | 20 of 20, within half a second |
 
-The bold lines say most. On wordings nobody had prepared for, about two of three requests in free words come out right the first time. The others mostly end in a wrong answer or a question. Expect that number, and not the high ones, on your first day.
+The bold lines say most. On wordings nobody had prepared for, between two of three and seven of eight come out right the first time. The others mostly end in a wrong answer or a question. Expect those numbers, and not the high ones, on your first day.
 
 ## Weak
 - **Taking over**: a calculator that draws its own small buttons, sliders that show no number (one that shows its number is slow, about 100 s, but was right 2 of 2 times), and anything where the graphics memory is full, because two models then take turns.
@@ -42,7 +46,8 @@ Set `CORVIGILIUM_DATA` to a temporary folder first.
 
 | Program | Measures |
 | --- | --- |
-| `python -m tools.try_free qwen3.5:9b` | Requests in free words. `--daily` for the everyday jobs, `--fresh` and `--fresh2` for the new wordings |
+| `python -m tools.try_free qwen3.5:9b` | Requests in free words. `--daily` for the everyday jobs, `--fresh`, and `--fresh2` to `--fresh6`, for the new wordings. `--plan --real` runs it as the window does |
+| `python -m tools.try_talk qwen3.5:9b` | The wait after letting go of the key |
 | `python -m tools.try_screen qwen3.5:9b` | Questions about the window in front |
 | `python -m tools.try_pictures qwen3.5:9b` | Questions about pictures |
 | `python -m tools.try_long qwen3.5:9b` | Goals, research, two voices, web tasks |

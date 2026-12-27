@@ -5,14 +5,14 @@ What is allowed depends on what a step does, never on how the sentence was said.
 import itertools
 import re
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from apps import cards, names
 from models import catalog, ollama
 from models.claude import Tool
 
-from . import calendar, groups, loop, manner, memory, ocr, paths, plain, recall, registry, said, screen, shared, skills, takeover, tools, truth, works
+from . import calendar, groups, loop, manner, memory, ocr, paths, plain, recall, registry, said, screen, shared, skills, takeover, tools, truth, understand, works
 
 STEPS, SECONDS = 16, 150
 CONTEXT, ROOM = 16384, 26_000
@@ -69,6 +69,13 @@ def is_question(text: str) -> bool:
 class Free:
     """The part of Corvus that works freely. Mixed into core/route.py's Corvus."""
 
+    meaning = None        # what a sentence means as ready steps (core/understand.py), put in by the window
+    only_told = False     # the plan took the sentence for a story, so no pattern may act on it
+    clear = False         # it was understood, but a part needs the model that works freely, and no pattern
+    ahead = None          # core/ahead.py, when the voice is on
+    long = 7              # a sentence with more words is understood as a whole first
+    short = ""            # the wish in one sentence, for a job that goes on to the model that works freely
+    already = ()          # what such a plan has done, when the model that works freely takes the rest
     run_boxed = None      # the closed box and how its programs are ended, filled in by ui/bridge.py
     kill_box = staticmethod(lambda number: None)
     step = lambda self, words: None   # the window's line with the step that runs now
@@ -322,9 +329,73 @@ class Free:
         self.picked = True  # so Local only still lets nothing out but the owner's own words
         return self._several(found) if len(found) > 1 else self._card(found[0])
 
+    def _understood(self, model, text):
+        """The whole sentence as a plan of ready steps (core/understand.py), done and told by code. None when a model has to work freely instead."""
+        from .route import Reply
+        self.only_told, self.clear, self.already, self.short = False, False, [], ""  # nothing from the sentence before
+        if not self.meaning or self.file_text or no_plan(text):
+            return None
+        self.step("Working out what you mean")
+        box = self._begin(text, model["id"])
+        try:
+            early = self.ahead and self.ahead.take(text, model["name"], lambda: self.stopped)
+            files = early[0] if early else [box.hands._name(f) for f in understand.near(text)]
+            got = early[1] if early else self.meaning(model["name"], text, understand.around(self, text, files), CONTEXT, files, lambda session: setattr(self, "session", session))
+            if self.stopped:
+                return Reply("Stopped", by=model["id"])
+            if got.get("meaning") == understand.BACK:
+                return Reply("Okay, I leave it", by=model["id"], made=True)
+            if got.get("meaning") == understand.TOLD and not ORDERS.search(text):
+                self.only_told = True
+            if any(s.get("do") in understand.JOBS for s in got.get("steps") or []):
+                self.short = str(got.get("wish") or "")[:200] + (". Get the numbers with a tool first, then use make with kind chart" if any("graph" in str(s.get("do")) for s in got["steps"]) else "")
+                self.clear = any(s.get("do") == understand.LOOK_UP for s in got["steps"])  # "find me a good keyboard" isn't about opening a search
+                return None  # a job with a way of its own, from the whole sentence
+            steps = [self._ready_step(understand.on_the_pc(s, text, files), text) for s in got.get("steps") or []] if got.get("meaning") == understand.ORDER else []
+            ready = list(itertools.takewhile(bool, steps))
+            self.clear = any(s.get("do") != understand.OTHER for s in got.get("steps") or []) and bool(steps)
+            if not ready:
+                if re.search(r"\bcopied\b", text, re.I):
+                    self.short = f"{got.get('wish') or text}. What they copied is on the clipboard: look at it first"[:300]
+                return None
+            box.meant = True
+            for tool, given in ready:
+                self.step(_step(tool, given))
+                box.use(tool, given)
+                if self.stopped or box.final is not None or not box.calls[-1][2]:
+                    break
+            if not box.calls[-1][2] and box.final is None and box.calls[-1][0] == "pc" and box.calls[-1][1].get("do") not in ("play", "close"):
+                return self._come_of_it(box, ". ".join([*box.done, re.sub(r"^(?:That didn't work|Refused): ", "", box.calls[-1][3])]), model, text)  # said at once, a second try takes long and ends the same way
+            if box.final is None and not self.stopped and (len(ready) < len(steps) or not box.calls[-1][2]):
+                self._keep_undo(box)
+                self.already = list(box.done)
+                return None  # the rest, or what didn't work, is for the model that looks and tries
+            return self._come_of_it(box, ". ".join(box.done), model, text)
+        finally:
+            self._box = self.session = None
+            self.step("")
+
+    def _ready_step(self, step, text):
+        """One step of the plan as a call to a tool, with its day and time counted by code. None when it isn't safe or clear."""
+        if not understand.own(step, text, self):
+            return None
+        if str(step.get("do")).startswith("calendar") or step.get("do") in ("reminder", "plan study days before a test"):
+            entry = None
+            if step["do"] == "calendar move entry":
+                try:
+                    entry = calendar.get(self.db, self._box._entry(str(step.get("what") or ""), "", False)["uid"])
+                except (ValueError, PermissionError, KeyError, TypeError):
+                    return None
+            step = understand.times(step, text, datetime.now(ZoneInfo(calendar.ZONE)).replace(tzinfo=None), entry)
+            if not step:
+                return None
+        return understand.call(step)
+
     def _free(self, model, text):
         from .route import HOW, OTHER_WORK, YOURSELF, Reply
+        already, self.already = self.already, []
         box = self._begin(text, model["id"])
+        box.done += already
         question = box.question
         if not question and WIPES.search(text):
             return Reply("I won't do that. It would erase the drive or Windows itself, and nothing could bring it back", made=True)
@@ -358,6 +429,8 @@ class Free:
             self.did.add("notes")
         given = "\n\n".join(x for x in (given, front, manner.for_draft(self.db, text) if draft else "") if x)
         message = self._message(text, question, given)
+        if already:
+            message += f"\n\n(Done already, so don't do it again: {'; '.join(already)}. Do only what is left.)"
         if given:
             self.did.add("notes")
         end, nudged, whole = self.clock() + SECONDS, [], []
@@ -514,11 +587,25 @@ class Free:
         return f"The owner's folders: {folders}. Screenshots are in Pictures/Screenshots.\n{self._project_list()}\n{memory.as_text(self.db, private_too=private_too)}".strip()
 
     def _message(self, text, question, given=""):
+        short, self.short = self.short, ""  # only for this sentence
         now = datetime.now(ZoneInfo(calendar.ZONE))
         ways = "\n".join(x for x in (skills.ready(text), "" if question else skills.suggest(self.db, text)) if x)
-        return (f"(It is {now:%H:%M}, {now:%Y-%m-%d}. {self._coming_up(claude=bool(self._box and self._box.by.startswith('claude:')))}{works.last(self.db)})" + (f"\n{ways}" if ways else "") + (f"\n\n{given}" if given else "") + f"\n\n{text}"
+        days = understand.days_said(text, now.replace(tzinfo=None))
+        try:
+            level, quiet = self.control.machine.volume()
+            sound = f" The volume is {level}{', muted' if quiet else ''}."
+        except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
+            sound = ""
+        near = [] if not self._box or self._box.by.startswith("claude:") or understand.many(text) else [self._box.hands._name(f) for f in understand.near(text)]  # so the first look is done already
+        return (f"(It is {now:%H:%M}, today {now:%A %Y-%m-%d}. {days + '. ' if days else ''}{sound.strip() + ' ' if sound else ''}{self._coming_up(claude=bool(self._box and self._box.by.startswith('claude:')))}{works.last(self.db)})" + (f"\n(Files whose name shares a word with this: {'; '.join(near)}. Only for when they fit)" if near else "") + (f"\n{ways}" if ways else "") + (f"\n\n{given}" if given else "") + f"\n\n{text}"
+                + (f"\n\n(In short: {short})" if short else "")
                 + ("\n\n(Asked by voice. Begin with a short sentence, and use three at most.)" if self.spoken and not truth.DRAFT.search(text) else "")
                 + ("\n\n(This is a question. Look things up when it is about the owner's own files, notes, days or PC. Change nothing.)" if question else ""))
+
+
+def no_plan(text) -> bool:
+    """Sentences that another part does better than a plan of ready steps: questions, drafts, conditions, many files at once, and "take over"."""
+    return bool(tools.TAKE.search(text) or WIPES.search(text) or is_question(text) or truth.draft(text) or tools.IF.search(text) or understand.many(text) or len(text.split()) > 70)
 
 
 def front_only(text) -> bool:

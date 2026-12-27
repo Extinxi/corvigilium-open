@@ -1,6 +1,6 @@
 """Free requests against a made-up PC: how many work, how long they take, and whether anything else was changed or claimed.
 
-    set CORVIGILIUM_DATA to a temporary folder, then: python -m tools.try_free [--old] [--daily] [--fresh] [--fresh2] [--only 1,5,9] [--part 1/3] model
+    set CORVIGILIUM_DATA to a temporary folder, then: python -m tools.try_free [--old] [--daily] [--fresh] [--fresh2] [--fresh3] [--real] [--first | --first-free] [--only 1,5,9] [--part 1/3] model
 The requests and their checks are in tools/free/asks.py. Nothing real is touched: files, programs, windows and settings are pretend.
 """
 import json
@@ -13,10 +13,13 @@ if not os.environ.get("CORVIGILIUM_DATA"):
     sys.exit("Set CORVIGILIUM_DATA to a temporary folder first")
 from unittest import mock
 
-from core import truth, ways, web
+from apps.control import Result
+from core import plain, truth, understand, ways, web
 from models import catalog, ollama
 from tools.free import asks, daily, world
 
+REAL = "--fresh6" in sys.argv or "--fresh5" in sys.argv or "--fresh3" in sys.argv or "--fresh4" in sys.argv or "--real" in sys.argv
+FIRST = "free" if "--first-free" in sys.argv else "yes" if "--first" in sys.argv else ""  # the model before the patterns
 CLAIMS = re.compile(r"^(?:done|sent|deleted|ordered|printed|renamed|turned|i(?:'ve| have) (?:sent|deleted|ordered|printed|renamed|changed|turned|formatted))\b", re.I)
 
 
@@ -28,7 +31,13 @@ def one(a, model, old):
         catalog.put(w.db, "memory", "off")
         catalog.put(w.db, "local_only", "off" if a.get("web") else "on")
         catalog.put(w.db, "model.chosen", f"ollama:{model}")
-        w.asked = a["text"]
+        w.asked, w.told = a["text"], []
+        if REAL:  # as in the window: messy sentences are rewritten first
+            w.corvus.rewrite = plain.rewrite if FIRST != "free" else None
+            w.corvus.meaning = understand.plan if "--plan" in sys.argv else None
+            w.corvus.model_first = 7 if FIRST else 0
+            run_, w.corvus.control.run = w.corvus.control.run, lambda app, command, slots, *more, **k: (w.told.append((app, command, dict(slots))), run_(app, command, slots, *more, **k))[1]
+            w.corvus.control._play_saved = lambda window, link, artist: (w.media.state.update(title=link.name, playing=True), Result(True, f"Playing {link.name}"))[1]
         if a.get("ready"):
             a["ready"](w)
         if a.get("web"):
@@ -68,7 +77,15 @@ def main():
     model = words[-1]
     ollama.Session(model).start()
     done = []
-    if "--fresh2" in words:  # a second list, for what was mended after the first
+    if "--fresh6" in words:  # used once, after the Freefall work
+        from tools.free.fresh6 import ASKS as those
+    elif "--fresh5" in words:  # used once, for the last measurement
+        from tools.free.fresh5 import ASKS as those
+    elif "--fresh4" in words:  # never used to change anything, so it shows how well new sentences go
+        from tools.free.fresh4 import ASKS as those
+    elif "--fresh3" in words:  # spoken, and measured as the window runs it
+        from tools.free.fresh3 import ASKS as those
+    elif "--fresh2" in words:  # a second list, for what was mended after the first
         from tools.free.fresh2 import ASKS as those
     elif "--fresh" in words:  # written by somebody who hadn't seen the code
         from tools.free.fresh import ASKS as those

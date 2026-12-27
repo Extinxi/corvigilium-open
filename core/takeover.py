@@ -13,7 +13,7 @@ from . import private, screen
 from .soon import soon
 
 STEPS, SECONDS, ANSWER = 30, 900, 90
-SETTLE = 0.6
+SETTLE, STILL, MOST = 0.6, 0.25, 1.4  # seconds: how long a window gets to begin to change, how long it has to be still after that, and the most
 DO = ("press", "click", "double", "right", "drag", "scroll_down", "scroll_up", "type", "keys", "wait")
 PLACE = {"type": "integer", "minimum": 0, "maximum": 1000}
 def _action(names, **fields):
@@ -180,7 +180,7 @@ class Drive:
                             return stop
                         if stop:
                             break
-                    self._sleep(SETTLE)
+                    self._settle(window, before)
                     changed = _differs(before, self.picture(window))
                     new = [line for line in self._text(window) if line not in text]
                     changed = changed or bool(new)
@@ -242,6 +242,17 @@ class Drive:
         while self.clock() < until:
             self._stopped()
             self.rest(0.03)
+
+    def _settle(self, window, before):
+        """Goes on when the window has changed and come to rest, instead of after a fixed time. The idea is from Freefall: docs/WHY.md."""
+        begun, last, moved = self.clock(), before, None
+        while self.clock() - begun < MOST:
+            self._sleep(0.07)
+            now = self.picture(window)
+            if not now or _differs(last, now):
+                last, moved = now, self.clock()
+            elif self.clock() - (moved or begun) >= (STILL if moved else SETTLE):
+                return
 
     def _window(self):
         window = self.sight.front()
