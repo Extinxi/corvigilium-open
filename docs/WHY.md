@@ -25,6 +25,22 @@ On one card, helpers side by side share the same speed. Measured with eight text
 
 So long work is divided, but one part at a time, and short texts aren't divided at all (18.8 s alone against 34.1 s with two helpers). What you say goes first: background work lets go of the model at once, and goes on afterwards. A small question then waits 0.1 to 0.5 s instead of 43 s.
 
+## When one agent, and when a group
+More agents aren't better by themselves. In [a study of 180 set-ups](https://arxiv.org/abs/2512.08296), a group with a leader did about 81% better on work that can be done in parallel, and every kind of group did 39 to 70% worse on work where each step needs the one before. [Anthropic's research system](https://www.anthropic.com/engineering/multi-agent-research-system) did 90% better than one agent on broad research, with about 15 times the tokens.
+
+So code decides this, by rules you can read in `core/groups.py`. The model doesn't choose by mood:
+
+| Work | Who does it |
+| --- | --- |
+| A question, one file, short texts, steps that build on each other | One, always |
+| Three or more files to read, 40,000 letters or more | Reading helpers, a part each, and one that puts it together |
+| Thorough research | Up to five searches, a reader for each page, and code that looks up every quote before one writer answers |
+| Parts that belong to different projects | A team, one agent a part, with one yes from you |
+| Two parts that change the same project | One agent. Two would write over each other |
+| Finished code | Always looked at by another agent than the one that wrote it |
+
+Measured with `tools/try_groups.py` on 18 requests: 15 right before these rules, 18 after them. The rules were written after seeing the first misses, so expect somewhat less on new wordings. The nine easy ones went to one agent both times.
+
 ## Memory and search
 
 | Choice | Why |

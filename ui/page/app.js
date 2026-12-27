@@ -11,7 +11,7 @@ const put = (el, safe) => { el.innerHTML = flat(safe); };
 const cv = $('c'), ren = new T.WebGLRenderer({ canvas: cv, antialias: true }), voice = { you: 0, he: 0, think: 0 };
 let slow = 0, sharp = 1, W, H, inUni = false, uni = 0, run = false, last = 0, clockT = 0, dayI = 0, month = 0, week = false;
 let state = 'off', busy = false, held = false, lastEvent = BEGIN.last, fresh = BEGIN.fresh, saidN = 0, spokenN = null, nameOn = false, version = '', local = false, dayId = null;
-let Today = { asks: [], waits: [], news: [], jobs: [], not_checked: [] }, Days = [], Models = { models: [], chosen: null, problems: [] }, Work = BEGIN.working, Project = null, answerNow = null, goalFor = null, sharing = false, bad = 0;
+let Today = { asks: [], waits: [], news: [], jobs: [], not_checked: [] }, Days = [], Models = { models: [], chosen: null, problems: [] }, Work = BEGIN.working, Crew = [], Project = null, answerNow = null, goalFor = null, bad = 0;
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const hm = d => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(d);
 
@@ -28,7 +28,7 @@ const dOf = i => new Date(day0 + i * 864e5), iso = i => dOf(i).toISOString().sli
 const fmt = (i, o) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }).format(dOf(i)), mon = i => (dOf(i).getUTCDay() + 6) % 7, inDays = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
 const weekNo = i => { const t = dOf(i - mon(i) + 3), y = Date.UTC(t.getUTCFullYear(), 0, 4); return 1 + Math.round(((t - y) / 864e5 - 3 + (new Date(y).getUTCDay() + 6) % 7) / 7); };
 const from = e => nOf(e.starts), at = e => e.starts.slice(11, 16), on = i => Days.filter(e => { const a = from(e), z = e.ends ? nOf(e.ends) - (e.all_day || e.ends.slice(11, 16) === '00:00' ? 1 : 0) : a; return i >= a && i <= Math.max(a, z); });
-const quiet = e => { $('answer').textContent = e.message; note(e.message); };
+const quiet = e => note(e.message);
 
 function clock() { const t = Math.floor(Date.now() / 6e4) * 6e4, s = 0; return html`<div data-clk><b>${hm(t)}</b></div>`; }
 const tick = () => document.querySelectorAll('[data-clk]').forEach(b => { const n = hm(Math.floor(Date.now() / 6e4) * 6e4), c = b.firstChild; if (c.firstChild.data !== n) c.firstChild.data = n; });
@@ -57,8 +57,7 @@ function where() {
   if (el.contains(document.activeElement) && document.activeElement.value) return;
   const top = html`${crumbs()}<h1>${ic(h.icon)}${h.name}</h1>`;
   if (h.id === 'calendar') return put(el, html`${top}<p>${on(0).length ? on(0).map(e => `${at(e)} ${e.title}`.trim()).join(', ') : 'Nothing planned today.'}</p><div class="syms row"><button class="go" data-cal>Open the calendar</button></div>`);
-  if (h.id === 'mail') return put(el, html`${top}<p class="path">Not connected</p><p>Which email you want here isn't chosen yet.</p>`);
-  if (h.id === 'beds') { const w = HUB.agents.find(a => a.id === LOOK.who); return put(el, html`${top}<div class="dir">${HUB.agents.map(a => html`<button data-who="${a.id}" aria-pressed="${a === w}">${ic(a.icon)}<b>${a.name}</b><span>${a.at ? home(a.at).name : 'free'}</span></button>`)}</div>${w && !w.at && html`<p class="ask">Where should the ${w.name.toLowerCase()} work?</p><div class="syms">${HUB.homes.filter(x => x.project && x.state !== 'paused').map(x => sym(`data-send="${esc(x.id)}"`, x.icon, x.name))}</div>`}`); }
+  if (h.id === 'beds') { const w = HUB.agents.find(a => a.id === LOOK.who); return put(el, html`${top}${HUB.crews.map(g => html`<h2>${g.name}</h2><p>${g.means}.</p><div class="dir">${HUB.agents.filter(a => a.group === g.id).map(a => html`<button data-who="${a.id}" aria-pressed="${a === w}">${ic(a.icon)}<b>${a.name}</b><span>${a.at ? home(a.at).name : 'free'}</span></button>`)}</div>`)}${w && !w.at && html`<p class="ask">Where should the ${w.name.toLowerCase()} work?</p><div class="syms">${HUB.homes.filter(x => x.project && x.state !== 'paused').map(x => sym(`data-send="${esc(x.id)}"`, x.icon, x.name))}</div>`}`); }
   const p = Project?.id === h.project ? Project : null, here = HUB.agents.filter(a => a.at === h.id), idle = HUB.agents.filter(a => !a.at), asks = Today.asks.filter(a => a.project === h.project);
   const broke = h.fail ? p?.events.find(e => e.type === 'job_failed') : null, past = (p?.events ?? []).filter(e => e !== broke).slice(0, 4);
   const wake = goalFor?.home === h.id ? HUB.agents.find(a => a.id === goalFor.agent) : null;
@@ -88,6 +87,8 @@ function drawCal() {
   $('cal').on_ = L;
 }
 const openCal = i => { shut(); dayI = i; dayId = null; const a = dOf(0), b = dOf(i); month = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth(); $('cal').hidden = false; document.body.classList.add('cal'); return cal().then(() => $('cal').querySelector('.sel')?.focus({ preventScroll: true })); };
+const unsaved = () => $('wtext') && $('wtext').value !== Made.content;
+const leave = () => { if (unsaved() && !leave.told) { leave.told = true; setTimeout(() => { leave.told = false; }, 6000); return note('Your changes aren\'t saved yet. Close once more to leave without them'); } shut(); };
 const shut = () => { $('cal').hidden = $('sheet').hidden = true; sheet.what = null; document.body.classList.remove('cal'); };
 // "10 dentist", "10:30-11 dentist" or only words
 function plan(q, d) {
@@ -101,7 +102,7 @@ const talkLines = L => L.length ? L.map(t => html`<div class="line ${t.who === '
 async function sheet(what, more) {
   const el = $('sheet'), top = n => html`<div class="top"><h1>${n}</h1><button data-x aria-label="Close" class="x">${ic('close')}</button></div>`; let body;
   if (what === 'talk') { const L = await ask('talk'); body = html`${top('What was said')}<form id="find"><input aria-label="Search in the talk" placeholder="Search in the talk" autocomplete="off"></form><div class="long" id="talklog">${talkLines(L)}</div>`; }
-  else if (what === 'commands') { const L = await ask('commands'); body = html`${top('Everything you can say')}<div class="long two">${L.map(g => html`<div class="g"><h2>${g.name}</h2>${g.say.map(s => html`<button data-put="${s.text}" title="${s.about}">${s.text}${!s.tried && html`<em>new, write it the first time</em>`}</button>`)}</div>`)}</div>`; }
+  else if (what === 'commands') { const L = await ask('commands'); body = html`${top('Everything you can say')}<div class="long two">${L.map(g => html`<div class="g"><h2>${g.name}</h2>${g.say.map(s => html`<button data-put="${s.text}" title="${s.about}">${s.text}${!s.tried && html`<em>not tried on this PC yet</em>`}</button>`)}</div>`)}</div>`; }
   else if (what === 'news') body = html`${top('Today')}<div class="long">${todo(true).map(g => html`<h2>${g.name}</h2>${g.lines.map(x => html`<p>${x}</p>`)}`)}${Today.not_checked.map(n => html`<p class="path">${n.source}: ${n.why}</p>`)}</div><div class="row"><button class="go" data-look>Look again</button></div>`;
   else if (what === 'notes') body = html`${top(home(LOOK.sel).name)}<div class="long dir">${Project.notes.map((n, i) => html`<button data-open="${i}">${ic('book')}<b>${n.title}</b><span>${n.path.split('/').slice(0, -1).join(' / ')}</span></button>`)}</div>`;
   else if (what === 'change') { const c = await ask('change', more); body = html`${top('The change to Corvigilium')}${c.checked && html`<p class="path">The checker says: ${c.checked}</p>`}<div class="long"><pre>${c.diff.split('\n').map(l => html`<span class="${l[0] === '+' ? 'in' : l[0] === '-' ? 'out' : ''}">${l || ' '}</span>`)}</pre></div><div class="row"><button class="go" data-yes="${more}">Yes, put it in</button><button class="go" data-no="${more}">No</button></div>`; }
@@ -145,20 +146,25 @@ async function wakeModel() { const t = setTimeout(() => { wakingUp = true; stay(
 async function choose(id) {
   const m = Models.models.find(m => m.id === id); picking = null;
   try { if (!m.ready && m.logo === 'claude') { note(await ask('sign_in')); } await ask('choose_model', id); } catch (e) { quiet(e); }
-  await loadModels(); wakeModel();
+  await loadModels(); if (sheet.what === 'models') sheet('models', id).catch(quiet); wakeModel();
 }
 $('models').onpointerover = e => { const b = e.target.closest('button'); if (b && e.pointerType === 'mouse') { const L = groups().get(b.dataset.m); stay(L.find(m => m === chosen()) ?? L.find(m => m.ready) ?? L[0]); } }; $('models').onpointerleave = () => stay(chosen());
 
 const all = () => { dash(); place(); where(); if (inUni) fill(); };
 
 // ---- what is going on
+// Who is seen in the universe: each agent, one more for each further job of the same kind, and the helpers that read right now.
+const cast = () => { const own = new Set(HUB.agents.map(a => a.job)), team = j => j?.team ? `team ${j.team}` : '';
+  return [...HUB.agents.map(a => ({ id: a.id, name: a.name, at: a.at, goal: a.goal || '', shape: signs(a.icon), group: a.group, of: HUB.crews.find(g => g.id === a.group)?.name ?? '', team: team(Work.find(j => j.job === a.job)) })),
+    ...Work.filter(j => !own.has(j.job) && home(homeId(j.project))).map(j => { const a = HUB.agents.find(a => a.id === j.agent); return a && { id: `${a.id} ${j.job}`, name: a.name, at: homeId(j.project), goal: j.goal, shape: signs(a.icon), group: a.group, team: team(j) }; }).filter(Boolean),
+    ...Crew.map((c, i) => ({ id: `reader ${i}`, name: c.works ? 'Reads now' : 'Waits to read', at: null, goal: c.part, shape: signs('find'), group: 'readers', reads: true, dim: !c.works }))]; };
 function people() { for (const a of HUB.agents) { const j = Work.find(j => j.agent === a.id && home(homeId(j.project))); a.at = j ? homeId(j.project) : null; a.job = j?.job; a.goal = j?.goal; } }
 function live(list) { for (const h of list) { const id = homeId(h.id); let old = home(id); if (!old) { old = homeOf(h); if (!building(old.b)) continue; HUB.homes.push(old); } Object.assign(old, liveOf(h)); } }
 async function look() { const b = await ask('begin'); live(b.homes); Work = b.working; people(); fresh = b.fresh; await Promise.all([loadToday(), loadDays()]); if (Project) await loadProject(Project.id).catch(() => {}); all(); }
 async function loadToday(again) { Today = await ask('today', !!again); }
 async function loadProject(id) { const p = await ask('project', id); if (home(LOOK.sel)?.project === id) Project = p; }
 
-const out = () => level([]);
+const out = () => { if (!inUni) level([]); else if (!Uni.up()) space(false); };
 
 // ---- the universe. Its file is loaded the first time it is opened, and it is neither moved nor drawn while it is closed.
 let uniFile = null;
@@ -166,7 +172,7 @@ const signs = i => Room.shape(i, pathsOf(i), solid(i), boxOf(i));
 function fill() {
   const T_ = new Map(todo(true).filter(g => g.h).map(g => [g.h, g.lines])), leaf = h => ({ id: h.id, name: h.name, means: h.means, icon: h.icon, kids: [], state: h.state, open: true, shape: signs(h.icon), tasks: [...Today.asks.filter(a => homeId(a.project) === h.id).map(a => a.question), ...(T_.get(h.id) ?? [])] });
   const tree = x => x.b && x.project ? leaf(x) : { id: x.id, name: x.name, means: x.means, icon: x.icon, shape: signs(x.icon), kids: kids(x.id).filter(k => k.project || named(k.id)).map(tree).filter(k => k.open || k.kids.length) };
-  const [hub, ...rest] = [...HUB.buildings].sort((a, b) => (b.id === 'hub') - (a.id === 'hub')).map(tree); hub.kids.push(...rest.filter(b => b.kids.length)); const fresh = Uni.build(hub, HUB.agents.map(a => ({ id: a.id, name: a.name, at: a.at, goal: a.goal || '', shape: signs(a.icon) }))); Uni.card(); return fresh;
+  const [hub, ...rest] = [...HUB.buildings].sort((a, b) => (b.id === 'hub') - (a.id === 'hub')).map(tree); hub.kids.push(...rest.filter(b => b.kids.length)); const fresh = Uni.build(hub, cast()); Uni.card(); return fresh;
 }
 async function space(v, id) {
   if (v) { uniFile ??= script('spatium.js').then(() => Uni.begin({ html, put, ic })); await uniFile; shut(); fill(); Uni.size(); }
@@ -174,23 +180,23 @@ async function space(v, id) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (picking && !e.target.closest('#models,#pick')) { picking = null; models(); } if (e.target.id === 'dash' && !inUni) { aim(e); if (Room.over(ray)) space(true).catch(quiet); } if (!b) return; const d = b.dataset, h = home(LOOK.sel);
-  if (d.crew && moved >= 6 && e.detail) { } else if (d.crew) { const a = HUB.agents.find(a => a.id === d.crew); if (a.at) sheet('jobs').catch(quiet); else { $('q').value = `ask the ${a.id} to `; $('q').focus(); } }
+  if (d.crew && moved >= 6 && e.detail) { } else if (d.crew) { const a = HUB.agents.find(a => a.id === d.crew); if (!a || a.at) sheet('jobs').catch(quiet); else { $('q').value = `ask the ${a.id} to `; $('q').focus(); } }
   else if (d.trail) level(trail.slice(0, +d.trail));
   else if (d.star) { if (moved < 6 || !e.detail) { away(); Uni.visit(d.star); } } else if (d.land) { space(false); page(d.land); } else if (b.id === 'fly') space(true).catch(quiet);
-  else if (b.id === 'brand') { shut(); space(false); level([]); } else if (d.win) ask('window_do', d.win).catch(quiet); else if (b.id === 'stop') { ask('stop').catch(quiet); } else if (b.id === 'update') { b.disabled = true; ask('restart').catch(quiet); }
-  else if ('x' in d) shut(); else if (d.sheet) (sheet.what === d.sheet ? shut() : sheet(d.sheet).catch(quiet));
+  else if (b.id === 'brand') { shut(); space(false); level([]); } else if (d.win) ask('window_do', d.win).catch(quiet); else if (b.id === 'stop') { ask('stop').catch(quiet); } else if (b.id === 'update') { b.disabled = true; ask('restart').catch(e => { b.disabled = false; quiet(e); }); }
+  else if ('x' in d) leave(); else if (d.sheet) (sheet.what === d.sheet ? shut() : sheet(d.sheet).catch(quiet));
   else if ('cal' in d) openCal(+d.cal || 0); else if (d.day) { dayI = +d.day; dayId = null; drawCal(); document.querySelector('.day.sel')?.focus({ preventScroll: true }); }
-  else if (d.mo) { const n = +d.mo; dayId = null; if (!n) { dayI = 0; month = 0; } else if (week) dayI += n * 7; else month += n; cal(); } else if ('wk' in d) { week = !!d.wk; dayId = null; if (!week) openCal(dayI); else cal(); }
+  else if (d.mo) { const n = +d.mo; dayId = null; if (!n) { dayI = 0; month = 0; } else if (week) dayI += n * 7; else { month += n; const t = new Date(day0); dayI = month ? Math.round((Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + month, 1) - day0) / 864e5) : 0; } cal(); } else if ('wk' in d) { week = !!d.wk; dayId = null; if (!week) openCal(dayI); else cal(); }
   else if (d.ev) { dayId = dayId === +d.ev ? null : +d.ev; drawCal(); } else if (d.gone) { const x = $('cal').on_[dayId]; dayId = null; ask('day_remove', x.uid, d.gone === 'this' ? x.original : null).then(refreshDays).then(() => put($('calsay'), html`Removed ${x.title}. <button class="link" data-dayundo>Undo</button>`)).catch(quiet); }
-  else if ('copy' in d) copy(answerNow?.text ?? ''); else if ('again' in d) say(answerNow.asked);
+  else if ('copy' in d) { const ok = copy(answerNow?.text ?? ''); b.textContent = ok ? 'Copied' : 'It could not be copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 1800); } else if ('again' in d) say(answerNow.asked);
   else if (d.code) SHOW.code();
   else if (d.jobdo) { b.disabled = true; ask('job_do', d.jobdo, +d.job).then(() => look()).then(() => sheet('jobs')).catch(quiet); }
-  else if (d.work) sheet('work', { id: +d.work, n: +d.n || null }).catch(quiet); else if ('wedit' in d) sheet('work', { id: Made.id, n: Made.n, edit: !$('wtext') }).catch(quiet);
+  else if (d.work) sheet('work', { id: +d.work, n: +d.n || null }).catch(quiet); else if ('wedit' in d) (unsaved() ? ask('work_edit', Made.id, $('wtext').value).then(() => sheet('work', { id: Made.id })) : sheet('work', { id: Made.id, n: Made.n, edit: !$('wtext') })).catch(quiet);
   else if ('wkeep' in d || 'wback' in d) ask('work_edit', Made.id, 'wkeep' in d ? $('wtext').value : Made.content).then(() => sheet('work', { id: Made.id })).catch(quiet); else if ('wsave' in d) ask('work_save', Made.id, Made.n).then(p => note(p)).catch(quiet);
   else if ('dayundo' in d) ask('day_undo').then(refreshDays).catch(quiet);
   else if (d.change) sheet('change', +d.change).catch(quiet);
   else if (d.yes || d.no) { b.disabled = true; if (sheet.what === 'change') shut(); ask('answer', +(d.yes || d.no), !!d.yes).then(r => { if (r) reply({ text: r }); }).catch(quiet).finally(() => look().catch(quiet)); }
-  else if (d.undo) { b.disabled = true; ask('undo_job', +d.undo).then(r => reply({ text: `Put back ${r.back.length} files` + (r.left.length ? `. Left alone, because they were changed later: ${r.left.join(', ')}` : '') })).catch(quiet).finally(() => look().catch(quiet)); }
+  else if (d.undo) { b.disabled = true; ask('undo_job', +d.undo).then(r => { note(`Put back ${r.back.length} file${r.back.length === 1 ? '' : 's'}` + (r.left.length ? `. Left alone, because they were changed later: ${r.left.join(', ')}` : '')); if (sheet.what === 'record') return sheet('record'); }).catch(quiet).finally(() => look().catch(quiet)); }
   else if (d.h) page(d.h);
   else if (d.m) { picking = picking === d.m ? null : d.m; models(); document.querySelector(`#models [aria-expanded=true]`)?.focus({ preventScroll: true }); } else if (d.pick) choose(d.pick);
   else if (d.wake) { goalFor = goalFor?.agent === d.wake ? null : { home: h.id, agent: d.wake }; where(); }
@@ -201,28 +207,30 @@ document.addEventListener('click', e => {
   else if (d.open) sheet('read', Project.notes[+d.open]).catch(quiet);
   else if (d.put) { shut(); const at = d.put.indexOf('{'); $('q').value = d.put; $('q').focus(); if (at >= 0) $('q').setSelectionRange(at, d.put.indexOf('}') + 1); }
   else if (d.choice) { const r = answerNow, c = r.choices[+d.choice]; say(r.whole ? c : r.lead ? `${r.lead} ${c}` : /^use |^switch /i.test(r.asked) ? `use ${c}` : `${r.asked.split(' ')[0]} ${c}`); }
-  else if ('claude' in d) say(answerNow.asked, 'ask_claude'); else if (d.rate) { ask('rate', answerNow.number, +d.rate).catch(quiet); answerNow.rated = +d.rate; showReply(); }
+  else if ('claude' in d) say(answerNow.asked, 'ask_claude');
   else if ('hide' in d) { answerNow = null; $('said').textContent = ''; showReply(); }
   else if (d.end) ask(d.end).catch(quiet); else if (d.learns) ask('memory_set', b.getAttribute('aria-checked') !== 'true', d.learns).then(() => sheet('models', d.learns)).catch(quiet); else if (d.about) sheet('models', b.getAttribute('aria-expanded') === 'true' ? '' : d.about).catch(quiet); else if (d.grows) ask('memory_set', d.grows === '1').then(() => sheet('set')).catch(quiet);
   else if ('name' in d) ask('talk_name', !nameOn).then(() => { nameOn = !nameOn; return sheet('set'); }).catch(quiet); else if ('local' in d) ask('local_only', !local).then(() => { local = !local; return sheet('set'); }).catch(quiet);
-  else if (d.watch) ask('screen_set', 'watch', d.watch === '1').then(() => sheet('set')).catch(quiet); else if (d.shows) ask('screen_set', 'claude', d.shows === '1').then(() => sheet('set')).catch(quiet); else if ('unsee' in d) ask('screen_set', 'delete').then(() => sheet('set')).catch(quiet);
+  else if (d.watch) ask('screen_set', 'watch', d.watch === '1').then(() => sheet('set')).catch(quiet); else if (d.shows) ask('screen_set', 'claude', d.shows === '1').then(() => sheet('set')).catch(quiet); else if ('unsee' in d) sure(b) && ask('screen_set', 'delete').then(() => sheet('set')).catch(quiet);
   else if (d.helps) ask('helps_set', d.helps, /^\d+$/.test(d.to) && !['morning', 'evening'].includes(d.helps) ? +d.to : d.helps === 'again' ? d.to : !!d.to).then(() => sheet('set')).catch(quiet); else if (d.offer) ask('offer_answer', +d.offer, d.word).then(t => { note(t); return sheet('set'); }).catch(quiet);
   else if (d.always) { b.disabled = true; if (d.always === 'now') b.querySelector('span').textContent = 'Making it and trying it out'; ask('always_set', d.always, !!d.to).then(() => sheet('set')).catch(e => { b.disabled = false; quiet(e); }); } else if (d.back) sheet('record', d.back).catch(quiet); else if (d.takeback) { b.disabled = true; ask('record_undo', +d.takeback).then(t => { note(t); return sheet('record'); }).then(refreshDays).catch(quiet); }
-  else if (d.con) { b.disabled = true; ask('connector_set', d.con, d.of, null, d.tool ?? '').then(() => sheet('connect')).catch(e => { b.disabled = false; quiet(e); }); }
-  else if (d.unshare) ask('share_remove', d.unshare).then(() => sheet('set')).then(loadDays).then(dash).catch(quiet); else if ('save' in d) ask('calendar_save').then(p => p && (b.querySelector('span').textContent = `Saved in ${p}`)).catch(quiet);
+  else if (d.con === 'remove' && !sure(b)) { } else if (d.con) { b.disabled = true; ask('connector_set', d.con, d.of, null, d.tool ?? '').then(() => sheet('connect')).catch(e => { b.disabled = false; quiet(e); }); }
+  else if (d.unshare) sure(b) && ask('share_remove', d.unshare).then(() => sheet('set')).then(loadDays).then(dash).catch(quiet); else if ('save' in d) ask('calendar_save').then(p => p && (b.querySelector('span').textContent = `Saved in ${p}`)).catch(quiet);
   else if ('plain' in d) ask('set_look', 'plain').then(plain).catch(quiet); else if ('look' in d) { b.disabled = true; loadToday(true).then(() => { dash(); return sheet('news'); }).catch(quiet); }
   wake();
 });
 const refreshDays = () => Promise.all([loadDays(), $('cal').hidden ? null : cal()]).then(dash);
 document.addEventListener('submit', e => {
-  e.preventDefault(); const i = e.target.querySelector('input:not([type=file])'), q = i.value.trim(); if (!q && !(e.target.id === 'ask' && Files.length)) return; i.value = '';
-  const id = e.target.id; if (id === 'add') plan(q, 0).then(refreshDays).then(() => $('add').querySelector('input').focus()).catch(quiet);
+  e.preventDefault(); const i = e.target.querySelector('input:not([type=file])'), q = i.value.trim(); const id = e.target.id; if (!q && id !== 'find' && !(id === 'ask' && Files.length)) return;
+  if (id === 'ask' && Files.some(f => f.busy)) return note('One moment, a file is still being read'); if (id === 'ask' && busy && !/^\W*stop\W*$/i.test(q)) { $('hint').textContent = 'One moment, or press stop'; return; }
+  const quiet = e => { if (!i.value) i.value = q; note(e.message); }; if (id !== 'find') i.value = ''; // what was written comes back when it didn't work
+  if (id === 'add') plan(q, 0).then(refreshDays).then(() => $('add').querySelector('input').focus()).catch(quiet);
   else if (id === 'plan') plan(q, dayI).then(refreshDays).then(() => $('plan').firstChild.focus()).catch(quiet);
   else if (id === 'share') ask('share_add', '', q).then(n => { note(`${n} entries are in the calendar`); return Promise.all([sheet('set'), refreshDays()]); }).catch(quiet);
   else if (id === 'connect') { const [n, ...how] = q.split('='); ask('connector_set', 'add', n.trim(), how.join('=').trim()).then(() => sheet('connect')).catch(e => { i.value = q; quiet(e); }); }
-  else if (id === 'find') ask('talk_find', q).then(L => put($('talklog'), html`<p class="path">${L.length} with “${q}”</p>${talkLines(L)}`)).catch(quiet);
+  else if (id === 'find') (q ? ask('talk_find', q).then(L => put($('talklog'), html`<p class="path">${L.length} with “${q}”</p>${talkLines(L)}`)) : ask('talk').then(L => { put($('talklog'), html`${talkLines(L)}`); $('talklog').scrollTop = 1e9; })).catch(quiet);
   else if (id === 'tell') ask('job_do', 'tell', +e.target.dataset.job, q).then(note).catch(quiet);
-  else if (id === 'goal') { const g = goalFor; goalFor = null; ask('order', g.agent, home(g.home).project, q).then(look).catch(quiet); }
+  else if (id === 'goal') { const g = goalFor; ask('order', g.agent, home(g.home).project, q).then(() => { goalFor = null; return look(); }).catch(quiet); }
   else say(q);
 });
 
@@ -237,7 +245,11 @@ async function follow(r) {
 }
 function reply(r) { answerNow = r; if (r.number) saidN = Math.max(saidN, r.number); if (r.asked) $('said').textContent = r.asked; showReply(true); follow(r).catch(quiet); }
 const away = () => { if (!busy && answerNow) { answerNow = null; showReply(); } }; // an old answer doesn't follow along
-const note = text => { answerNow = { text }; showReply(true); };
+let toastT = 0; // over an open sheet or calendar, where the middle of the dashboard can't be seen
+const note = text => { if ($('cal').hidden && $('sheet').hidden) { answerNow = { text }; showReply(true); return; } $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 3000 + text.length * 60); };
+$('toast').onclick = () => { $('toast').hidden = true; };
+// what can't be taken back asks for a second press on the same button
+const sure = b => { if (b.dataset.sure) return true; const t = b.querySelector('b') ?? b, was = t.textContent; b.dataset.sure = 1; t.textContent = 'Press again to be sure'; setTimeout(() => { delete b.dataset.sure; if (t.isConnected) t.textContent = was; }, 4000); return false; };
 // On the dashboard the answer is in the middle. In the universe it is a small box above the field.
 // ---- the few marks that models write: headings, lists, tables, code, bold. Everything is escaped by html``
 const inline = t => t.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map(x => /^\*\*.+\*\*$/.test(x) ? html`<b>${x.slice(2, -2)}</b>` : /^`.+`$/.test(x) ? html`<code>${x.slice(1, -1)}</code>` : x);
@@ -255,7 +267,7 @@ function md(text) {
   return out;
 }
 const MARKS = /\*\*|`|^\s*(?:#{1,4} |[-*•] |\d+[.)] |\|)/m;
-function copy(text) { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); note(ok ? 'Copied' : 'It could not be copied'); }
+function copy(text) { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
 function showReply(grow) {
   const r = answerNow, box = $('reply'), words = r && (grow && r.text.length < 400 && !MARKS.test(r.text) ? html`<p>${r.text.split(/(?<=\s)/).map((w, i) => html`<i style="animation-delay:${Math.min(i * .05, 2.5).toFixed(2)}s">${w}</i>`)}</p>` : md(r.text || 'Done'));
   const more = r && html`${(r.choices ?? []).length > 0 && html`<div class="row">${r.choices.map((c, i) => html`<button class="go" data-choice="${i}">${c}</button>`)}</div>`}${r.needs_claude && html`<div class="row"><button class="go" data-claude>Ask Claude</button></div>`}${r.why && html`<div class="source">Auto used ${r.by.split(':').slice(1).join(':')}: ${r.why}</div>`}${r.source && html`<div class="source">${r.source}</div>`}${r.by && r.by !== 'command' && !r.ask && html`<div class="tools"><button class="link" data-copy>Copy</button>${r.asked && html`<button class="link" data-again>Try again</button>`}</div>`}`;
@@ -280,7 +292,7 @@ $('clip').onclick = () => $('file').click(); $('file').onchange = e => { addFile
 document.addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } });
 document.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('ask').classList.add('over'); } });
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('ask').classList.remove('over'); });
-document.addEventListener('drop', e => { e.preventDefault(); $('ask').classList.remove('over'); addFiles(e.dataTransfer.files); });
+document.addEventListener('drop', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); $('ask').classList.remove('over'); addFiles(e.dataTransfer.files); });
 $('files').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +(b.dataset.flocal ?? b.dataset.fdrop), f = Files[i];
   if (b.dataset.fdrop) { Files.splice(i, 1); showFiles(); ask('file_drop', f.id).catch(quiet); } else ask('file_local', f.id, !f.local_only).then(v => { f.local_only = v; showFiles(); }).catch(quiet); };
 async function say(text, how = 'hear') {
@@ -290,20 +302,21 @@ async function say(text, how = 'hear') {
   try { reply({ ...await (sent.length ? ask(how, text, sent) : ask(how, text)), asked: text }); } catch (e) { quiet(e); }
   busy = false; face();
 }
-const face = () => { const s = busy ? 'thinking' : state; $('stop').hidden = !(busy || s === 'thinking' || s === 'speaking' || Work.length); $('hint').textContent = { listening: 'Listening', thinking: 'Thinking', speaking: '' }[s] ?? ''; $('talk').classList.toggle('on', s === 'listening'); wake(); };
+const face = () => { const s = busy ? 'thinking' : state; const now_ = busy || s === 'thinking' || s === 'speaking'; $('stop').hidden = !(now_ || Work.length); $('stop').title = !Work.length ? 'Stop this answer' : now_ ? 'Stop this answer and all agents' : 'Stop all agents'; $('stop').setAttribute('aria-label', $('stop').title); $('hint').textContent = { listening: 'Listening', thinking: 'Thinking', speaking: '' }[s] ?? ''; $('talk').classList.toggle('on', s === 'listening'); wake(); };
 const hold = v => { if (held === v) return; held = v; if (v) { $('said').textContent = ''; answerNow = null; showReply(); state = 'listening'; face(); ask('talk_start').catch(e => { held = false; state = 'ready'; face(); quiet(e); }); } else { busy = true; state = 'thinking'; face(); ask('talk_stop').then(r => { if (r) reply({ ...r, asked: r.heard }); }).catch(quiet).finally(() => { busy = false; state = 'ready'; face(); }); } };
 const K = $('talk'); K.onpointerdown = e => { K.setPointerCapture(e.pointerId); hold(true); }; K.onpointerup = K.onpointercancel = K.onblur = () => hold(false); K.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); hold(true); } }; K.onkeyup = () => hold(false);
 
 // ---- news from the app, once a second
 async function news() {
   if (!document.hidden) try {
-    const n = await ask('newer', lastEvent); nameOn = n.voice.name; $('update').hidden = !n.update; $('sees').hidden = !n.sees; $('hears').hidden = !n.voice.hears; version = n.version; if (busy) { if (n.step) $('hint').textContent = n.step; if (n.writing) { put($('answer'), html`<div class="a">${md(n.writing)}</div>`); $('answer').classList.toggle('long', n.writing.length > 260 || MARKS.test(n.writing)); } } local = n.local_only; bad = 0;
+    const n = await ask('newer', lastEvent); nameOn = n.voice.name; if (JSON.stringify(n.crew) !== JSON.stringify(Crew)) { Crew = n.crew; if (inUni) fill(); } $('update').hidden = !n.update; $('sees').hidden = !n.sees; $('hears').hidden = !n.voice.hears; version = n.version; if (busy) { if (n.step) $('hint').textContent = n.step; if (n.writing) { put($('answer'), html`<div class="a">${md(n.writing)}</div>`); $('answer').classList.toggle('long', n.writing.length > 260 || MARKS.test(n.writing)); } } local = n.local_only; bad = 0;
     if (!held && !busy && state !== n.voice.state) { state = n.voice.state; face(); }
     if (n.spoken && spokenN !== null && n.spoken.n !== spokenN && !busy) reply({ ...n.spoken.reply, asked: n.spoken.heard }); // said with the key, or by its name
     else if (n.said > saidN && saidN && !busy && !held) { const t = (await ask('talk')).at(-1); if (t?.who === 'corvus') note(t.text); refreshDays(); }
     spokenN = n.spoken?.n ?? 0; saidN = Math.max(saidN, n.said);
     if (n.events.length) lastEvent = n.events.at(-1).id;
     if (n.events.length || n.fresh !== fresh) { fresh = n.fresh; await look(); }
+    if (sheet.what === 'jobs' && n.events.length && !document.querySelector('#sheet #tell input')?.value) await sheet('jobs');
     if (sheet.what === 'talk' && n.said !== sheet.said) { const first = sheet.said === undefined; sheet.said = n.said; if (!first && !$('find')?.querySelector('input').value) put($('talklog'), html`${talkLines(await ask('talk'))}`); }
     if (isoOf(Date.now()) !== iso(0)) { setDay(); await look(); }
   } catch { bad++; }
@@ -321,7 +334,7 @@ const lift = e => { fingers.delete(e.pointerId); pinch = 0; if (faceHold) { face
   if (inUni) { if (moved < 6 && e.type === 'pointerup') { const id = Uni.pick(e.clientX, e.clientY); if (id) Uni.visit(id); } return; } }; cv.onpointerup = cv.onpointercancel = lift; $('stars').onpointerup = $('stars').onpointercancel = e => { fingers.delete(e.pointerId); pinch = 0; }; addEventListener('pointerup', e => { if (inUni) { fingers.delete(e.pointerId); pinch = 0; } });
 addEventListener('wheel', e => { if (e.target.closest?.('#sheet,#cal,#need,#answer,.where,#pick,#reply')) return; if (inUni) Uni.zoom(1 + Math.max(-60, Math.min(60, e.deltaY)) * .0022); else if (e.deltaY > 0 && !LOOK.phone && !opening) { opening = true; space(true).catch(quiet).finally(() => { opening = false; }); } wake(); }, { passive: true });
 const flies = e => inUni && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.('input,textarea'); addEventListener('keydown', e => { if (flies(e) && Uni.key(e.code, true)) wake(); }); addEventListener('keyup', e => { if (inUni) Uni.key(e.code, false); }); addEventListener('blur', () => { if (inUni) Uni.still(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (picking) { picking = null; models(); } else if (!$('cal').hidden || !$('sheet').hidden) shut(); else if (inUni) { if (!Uni.up()) space(false); } else if (LOOK.sel) out(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (picking) { picking = null; models(); } else if (!$('cal').hidden || !$('sheet').hidden) leave(); else if (inUni) { if (!Uni.up()) space(false); } else if (LOOK.sel) out(); } });
 
 // ---- a project's page on the dashboard. `trail` is its way in: subject, then groups. Those are places in the universe, and only there.
 let trail = []; const boxOf = i => SYMBOLS[i]?.box, pathsOf = i => SYMBOLS[i]?.paths ?? [...(icon[i] ?? icon.grid).matchAll(/ d="([^"]+)"/g)].map(m => m[1]), solid = i => SYMBOLS[i]?.solid ?? /stroke="none"/.test(icon[i] ?? '');
@@ -376,5 +389,5 @@ put(K, EYE); for (const [k, d] of [['min', 'M1 6.5h10'], ['max', 'M1.5 1.5h9v9h-
 put($('menu'), html`${sym('data-sheet="talk"', 'words', 'What was said')}${sym('data-sheet="commands"', 'list', 'Everything you can say')}${sym('data-sheet="set"', 'set', 'Settings')}`);
 people(); size(); all(); wake(); face();
 START = Promise.all([loadToday(), loadDays(), loadModels()]).then(() => { all(); news(); if (document.hasFocus()) wakeModel(); $('q').focus({ preventScroll: true }); });
-window.APP = { look, step, render, visit: page, openCal, space, sheet, reply, say, voice, ren, run(s) { for (let i = 0; i < s / .05; i++) step(.05); render(); } };
+window.APP = { work(w, c) { const old = [Work, Crew]; [Work, Crew] = [w ?? Work, c ?? Crew]; people(); if (inUni) fill(); return old; }, look, step, render, visit: page, openCal, space, sheet, reply, say, voice, ren, run(s) { for (let i = 0; i < s / .05; i++) step(.05); render(); } };
 }

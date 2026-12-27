@@ -284,30 +284,6 @@ def school() -> list[dict]:
     return found
 
 
-def move_school(path: str, day: date) -> None:
-    """Changes the date in the note itself, and nothing else in it."""
-    root = registry.vault_dirs(registry.load())["School"].resolve()
-    note = (root / path).resolve()
-    if not note.is_relative_to(root / "Subjects") or note.suffix != ".md":
-        raise PermissionError("That isn't a school note")
-    raw = note.read_bytes()
-    text = raw.decode("utf-8")
-    head = _head(text.removeprefix("\ufeff"))
-    if not head or head[0].get("type") not in NOTE_DATES:
-        raise ValueError("That note has no date to change")
-    end = head[1] + (len(text) - len(text.removeprefix("\ufeff")))
-    key = NOTE_DATES[head[0]["type"]]
-    top, changed = re.subn(rf"(?m)^{key}:[^\r\n]*", f"{key}: {day.isoformat()}", text[:end], count=1)
-    if not changed:
-        raise ValueError("That note has no date to change")
-    part = note.with_name(note.name + ".part")
-    part.write_bytes((top + text[end:]).encode("utf-8"))
-    if note.read_bytes() != raw:
-        part.unlink()
-        raise ValueError("The note was changed at the same time, so try again")
-    registry._swap(part, note)
-
-
 # --- .ics files -------------------------------------------------------------
 
 def export(db: sqlite3.Connection) -> bytes:

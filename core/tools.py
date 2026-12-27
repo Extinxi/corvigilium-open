@@ -23,7 +23,7 @@ from apps import names
 
 from models import catalog, ollama
 
-from . import browser, calendar, connect, crew, documents, files, guard, hands, ocr, orders, paths, plain, private, recall, record, registry, research, said, screen, skills, study, tasks, team, truth, watchme, when, works
+from . import browser, calendar, connect, crew, documents, files, groups, guard, hands, ocr, orders, paths, plain, private, recall, record, registry, research, said, screen, skills, study, tasks, team, truth, watchme, when, works
 from .hands import Hands
 from .guard import MOVED, Action, Scope
 
@@ -147,6 +147,9 @@ def _at(moment):
     return datetime.fromtimestamp(moment).strftime("%Y-%m-%d %H:%M")
 
 
+SHARE = "Together these files are too long for one talk, and what was read first would be forgotten. Use helpers, with one part for each file that says its exact path and what to find in it."
+
+
 class Toolbox:
     """The tools for one request. `question` is for a sentence that asks and orders nothing."""
 
@@ -162,6 +165,7 @@ class Toolbox:
         self.calls: list[tuple[str, dict, bool, str]] = []   # (tool, its fields, whether it worked, what came of it)
         self.seen: list[str] = []            # what the answer is based on
         self.found: dict = {}                # what the search in the memory showed
+        self.shared_out: list[str] = []      # files that several helpers read, because they are too much for one
         self.done: list[str] = []            # what was changed, in the program's own words
         self.made: dict = {}                 # (kind, title) -> number, of what was made in this turn
         self.final = None                    # a Reply that ends the turn at once
@@ -350,6 +354,9 @@ class Toolbox:
         self._wait(r)
 
     def _search(self, name="", folder="", kind="", containing="", older_than_days=None, newer_than_days=None, order="newest"):
+        if folder and re.fullmatch(r"[^\\/:]+", folder.strip()) and folder.strip().casefold() not in {n.casefold() for n in (*paths.personal(), "VAULTS", "PROJECTS")}:  # just its name
+            hits = [d for r in paths.personal().values() for d in (*r.glob("*/"), *r.glob("*/*/")) if d.name.casefold() == folder.strip().casefold()]
+            folder = self.hands._name(hits[0]) if len(hits) == 1 else folder
         root = Path(self.hands.allowed("read", self.hands._place(folder)).path) if folder and folder.strip("/. ") else None
         if root and not root.is_dir():
             raise ValueError(f"There is no folder {folder}")
@@ -389,7 +396,9 @@ class Toolbox:
             return "Nothing was found" + (f". Closest by name: {'; '.join(self.hands._name(f) for f, _ in close)}" if close else ". Try one shorter word, or leave the folder out")
         most = max(1, min(int(how_many), 200))
         lines = [f"{self.hands._name(f)} | {_size(s.st_size)} | changed {_at(s.st_mtime)}" for f, s in found[:most]]
-        return f"{len(found)} files, {_size(sum(s.st_size for _, s in found))} in all, {order} first:\n" + "\n".join(lines) + (f"\n(and {len(found) - most} more)" if len(found) > most else "")
+        apart = groups.for_helpers(self.text, [(self.hands._name(f), s.st_size) for f, s in found[:crew.MOST]]) if self.by.startswith("ollama:") and len(found) <= crew.MOST else []
+        self.shared_out = apart or self.shared_out
+        return f"{len(found)} files, {_size(sum(s.st_size for _, s in found))} in all, {order} first:\n" + "\n".join(lines) + (f"\n(and {len(found) - most} more)" if len(found) > most else "") + (f"\n({SHARE})" if apart else "")
 
     def _words_of(self, path, limit):
         if path.suffix[1:].lower() in documents.PICTURES:
@@ -407,6 +416,11 @@ class Toolbox:
             return self.find_files(folder=path)
         if not f.is_file():
             raise ValueError(f"There is no such file. {self.find_files(name=Path(path).stem)}")
+        if self.by.startswith("ollama:") and not self.shared_out and f.parent.name.casefold() in self.text.casefold():  # it went for the files one by one, without a list
+            near = [(self.hands._name(x), x.stat().st_size) for x in list(f.parent.iterdir())[:crew.MOST + 1] if x.is_file()]
+            self.shared_out = groups.for_helpers(self.text, near) if len(near) <= crew.MOST else []
+        if self.hands._name(f) in self.shared_out and not any(n == "helpers" for n, *_ in self.calls):
+            raise ValueError(f"{SHARE} The files: {', '.join(self.shared_out)}")
         r = self._words_of(f, 400_000)
         self.outside = self.private = True
         self.seen.append(self.hands._name(f))
@@ -1159,7 +1173,7 @@ class Toolbox:
                 raise ValueError("The agents: builder, checker, librarian, analyst, researcher")
             made.append({"agent": agent, "project": hits[0]["id"], "goal": what, "model": orders.model_for(self.c.db, agent)})
         number = team.ask(self.c.db, goal, made, names)
-        self._wait(self.c.asked(number))
+        self._wait(self.c.offer(number))
 
     def ask(self, question, choices=()):
         self._wait(self.c.question(question, list(choices)[:6]))

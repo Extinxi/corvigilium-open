@@ -243,6 +243,29 @@ class TakeoverTest(unittest.TestCase):
         self.assertEqual(self.did(), [("click", 600, 550), ("drag", 100, 50, 1100, 300)])
         self.assertIn("click the pen", self.asked[1])
 
+    def test_a_slider_that_shows_its_number(self):
+        """One drag by guess, and then code works out the rest. The knob follows the mouse, 6 points for each step, from x=200."""
+        shows, hand, sight = [20], self.hand, self.sight
+
+        class Drags(Hand):
+            def drag(self, x, y, to_x, to_y, window):
+                self.did.append(("drag", x, y, to_x, to_y))
+                shows[0] = max(0, min(100, round((to_x - 200) / 6)))
+                sight.shade = (sight.shade + 60) % 250
+        self.hand = Drags(sight)
+        reads = lambda png: [(f"Brightness {shows[0]}", (200, 200, 400, 220)), ("Page 3 of 9", (600, 200, 700, 220))]
+        d = self.drive(act("drag", "the knob", x=220, y=400, to_x=500, to_y=400, text="80"), END, reads=reads)
+        d.task = "Set the brightness to about 80 by dragging"
+        r = d.run()
+        self.assertEqual((r.state, abs(shows[0] - 80) <= 3), ("done", True), (shows, self.did()))
+        self.assertLessEqual(len([x for x in self.did() if x[0] == "drag"]), 4)
+        self.assertIn("That is what the task asks for", self.asked[1])
+        shows[0], self.hand.did = 20, []
+        d = self.drive(act("drag", "the card", x=220, y=400, to_x=500, to_y=400), END, reads=reads)
+        d.task = "Drag the card to the box Done"
+        d.run()
+        self.assertEqual(len([x for x in self.did() if x[0] == "drag"]), 1)  # nothing with a number was asked for
+
     def test_small_targets_are_pointed_at_twice(self):
         self.drive(act("click", "the pen", x=500, y=500), {"there": True, "x": 0, "y": 0}, END, zoom=True).run()
         _, x, y = self.did()[0]

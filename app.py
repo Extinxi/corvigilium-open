@@ -7,6 +7,7 @@
 It must never open a port, load anything from the internet, or run twice. The parts about the
 window and coming back are from an earlier app by the same author.
 """
+import json
 import os
 import sys
 
@@ -62,7 +63,9 @@ class Small:
         import webview
         self.window = webview.create_window("Corvus", (PAGES["dots"].parent / "small.html").as_uri(), js_api=bridge, width=560, height=300, hidden=True,
                                             frameless=True, easy_drag=False, on_top=True, text_select=True, background_color="#0a0a0c")
+        self.bridge, self.ended = bridge, False
         self.there, self.thread, self.problem = False, 0, ""
+        self.window.events.closing += self._hide_instead
 
     def show(self, on=True):
         def work():
@@ -96,7 +99,8 @@ class Small:
         user32 = ctypes.WinDLL("user32")
         self.thread = ctypes.WinDLL("kernel32").GetCurrentThreadId()
         if not user32.RegisterHotKey(None, 1, *self.KEYS):
-            self.problem = "Another program uses Ctrl+Alt+C"
+            self.problem = "Another program uses Ctrl+Alt+C, so the small window can't be opened with it"
+            self.bridge._notify(self.problem)
             return
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
@@ -104,7 +108,15 @@ class Small:
                 self.show(not self.there)
         user32.UnregisterHotKey(None, 1)
 
+    def _hide_instead(self):
+        """Alt+F4 hides it. Closed for good, the shortcut would do nothing until the next start."""
+        if self.ended:
+            return True
+        self.show(False)
+        return False
+
     def end(self):
+        self.ended = True
         if self.thread:
             ctypes.WinDLL("user32").PostThreadMessageW(self.thread, 0x12, 0, 0)
         with suppress(Exception):
@@ -204,7 +216,7 @@ class Screen:
         with suppress(Exception):
             self.name_window()
         with suppress(Exception):  # without an icon the app works, but then closing really closes
-            self.tray = Tray(self.form, self.show, self.quit_safely)
+            self.tray = Tray(self.show, self.quit_safely)
 
     def dress(self):
         """Our own icon, and a title bar as dark as the page instead of Windows' accent colour."""
@@ -392,6 +404,7 @@ def main(arguments):
     with suppress(Exception):  # without it, the large window does the same
         screen.small = Small(bridge)
         bridge._small = screen.small.show
+        bridge._bring = lambda show: (screen.show(), threading.Thread(target=lambda: screen.window.evaluate_js(f"APP.reply({json.dumps({'text': '', 'show': show})})"), daemon=True).start())
 
     from ui.code_bridge import CodeBridge
     screen.code_window = CodeWindow(CodeBridge(tools.get("recycle"), bridge._engine_problem), hidden=checking)

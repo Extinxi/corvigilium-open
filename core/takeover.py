@@ -72,6 +72,7 @@ class Result:
 
 
 FINISHED = re.compile(r"\b(?:has been|is|was|now) (?:now |already |fully |successfully )*(?:completed?|finished|done)\b", re.I)
+SET_TO = re.compile(r"\b(?:to|at|on) (?P<about>about |around |roughly |near(?:ly)? )?(?P<n>\d{1,4}(?:[.,]\d{1,2})?)(?! ?(?:o'clock|am|pm|:|/))\b", re.I)  # the number a slider has to show
 BESIDE = re.compile(r"\b(?:switch|toggle|check ?box|tick ?box|box|icon|knob|slider|handle|field|picture|image|square|circle|arrow)\b", re.I)  # the thing next to a text, not the text
 PLACE_ONLY = re.compile(r"\d{2,4}\D{1,6}\d{2,4}")  # "[105, 147]", "x=500, y=872"
 ONE_SIGN = re.compile(r"\W*(?:(?:the|text|button|key|digit|number|sign)\W+)+([\d+\-−=×÷*/.%])\W*", re.I)
@@ -79,6 +80,17 @@ SEARCH = re.compile(r"\b(?:search|look up)\b", re.I)
 ONE_THING = re.compile(r"(?:please )?(?:press|click|push|tap)(?: on)? (?:the )?(.{1,60}?)(?: (?:button|link|tab))?[.!]?", re.I)  # the whole task is one press
 FRAME = re.compile(r"\b(?:close|minimi[sz]e|maximi[sz]e|shut|quit|exit|full screen|restore)\b", re.I)
 EDGE = {"system", "minimer", "minimize", "minimise", "maksimer", "maximize", "maximise", "lukk", "close", "gjenopprett", "restore"}
+
+
+def _by_label(texts):
+    """{the words beside a number: the number}, only for words that stand there once: "Brightness 82" is {"brightness": 82}."""
+    found = {}
+    for words, _ in texts:
+        numbers = re.findall(r"(?<![\w.,])\d{1,4}(?:[.,]\d{1,2})?(?![\w])", words)
+        if len(numbers) == 1:
+            label = " ".join(re.findall(r"[^\W\d_]+", words.replace(numbers[0], " ", 1))).casefold()
+            found.setdefault(label, set()).add(float(numbers[0].replace(",", ".")))
+    return {k: v.pop() for k, v in found.items() if len(v) == 1}
 
 
 @dataclass
@@ -498,6 +510,10 @@ class Drive:
         self._show(window, f"{do.replace('_', ' ').capitalize()} {target}", [("circle", x, y, "")])
         if do == "drag":
             self.hand.drag(x, y, *end, window)
+            tuned = self._tune(window, named, (x, y), end)
+            if tuned:
+                self.done.append(tuned)
+                return True
         elif do.startswith("scroll"):
             self.hand.scroll(x, y, 6 if do == "scroll_up" else -6, window)
         else:
@@ -534,6 +550,43 @@ class Drive:
             on = self.sight.focused(window) if hasattr(self.sight, "focused") else ""
             return f"{keys} in {on}, which can send it" if CHAT.match(on) and "space" not in keys else on
         return ""
+
+    def _tune(self, window, named, held, let_go):
+        """A slider that shows its number: after one drag it is known how far the number moves for each step of the mouse, so code finds the
+        place. A small model sees 82, wants 80, and drags on by guess."""
+        m = SET_TO.search(self.task)
+        if not m or not self.reads:
+            return ""
+        goal, near = float(m["n"].replace(",", ".")), 3 if m["about"] else 0.5
+
+        def shown():
+            self._sleep(0.15)
+            texts = [(t.name, t.place) for _, t in self._read(window, self.picture(window), []) if t.name] + [(line, (0, 0)) for line in self._text(window)]
+            return _by_label(texts)
+        before, now = _by_label([(t.name, t.place) for _, t in named if t.name] + [(line, (0, 0)) for line in self._text(window)]), shown()
+        moved = [k for k in now if k in before and now[k] != before[k]]
+        if len(moved) != 1:
+            return ""
+        # the first drag can have taken hold beside the knob, so what it did isn't measured. The next one, from the known place, is
+        label, at, value = moved[0], let_go, now[moved[0]]
+        across = abs(let_go[0] - held[0]) >= abs(let_go[1] - held[1])
+        way = (let_go[0] - held[0]) if across else (let_go[1] - held[1])
+        rate = (value - before[label]) / way if way else 0
+        for _ in range(4):
+            if abs(value - goal) <= near or not rate:
+                break
+            step = round((goal - value) / rate) or (1 if (goal > value) == (rate > 0) else -1)
+            left, top, right, bottom = self.sight.rect(window)
+            to = (min(max(at[0] + step, left + 1), right - 2), at[1]) if across else (at[0], min(max(at[1] + step, top + 1), bottom - 2))
+            if to == at or not self.sight.owns(window, *at) or self.sight.front() != window:
+                break
+            self.hand.drag(*at, *to, window)
+            new, went = shown().get(label), (to[0] - at[0]) if across else (to[1] - at[1])
+            if new is None or new == value:
+                break
+            at, rate, value = to, (new - value) / went, new
+        good = abs(value - goal) <= near
+        return f"dragged the slider, and {label or 'it'} shows {value:g} now" + (f". That is what the task asks for, so this part is done" if good else f", and the task says {goal:g}")
 
     def _must_ask(self, words):
         """Paying, sending, publishing, installing and deleting for good need one yes. That yes counts for the same thing."""

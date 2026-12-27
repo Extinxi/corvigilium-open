@@ -1,4 +1,4 @@
-"""Talk to Corvus in the terminal, until the window is there.
+"""Talk to Corvus in the terminal, without its window.
 
     python -m tools.talk                      write to it, end with an empty line
     python -m tools.talk "first" "second"     ask these and show the time each took

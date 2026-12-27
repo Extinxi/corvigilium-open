@@ -60,11 +60,6 @@ def corrected(db, text: str, number: int) -> None:
             db.execute("UPDATE went SET how='wrong' WHERE id=?", (row["id"],))
 
 
-def rated(db, answer: int, thumb: int | None) -> None:
-    """Thumbs down on an answer counts as wrong."""
-    db.execute("UPDATE went SET how=? WHERE id=(SELECT id FROM went WHERE said<? ORDER BY said DESC LIMIT 1)" + ("" if thumb == -1 else " AND how='wrong'"), ("wrong" if thumb == -1 else "ok", answer))
-
-
 def look_back(db) -> int:
     """The first time: what was said before this list existed, judged by the answers alone."""
     if catalog.get(db, "better.back"):

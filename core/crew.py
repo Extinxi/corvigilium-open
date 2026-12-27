@@ -10,6 +10,8 @@ from models import ollama
 
 from . import db, loop
 
+LIVE: list[dict] = []  # the parts being looked up right now, so the universe can show them. Only the program writes here
+
 MOST = 16        # parts in one go
 STEPS, SECONDS = 6, 90
 SHORT = 1400     # letters of one result
@@ -23,6 +25,8 @@ def run(corvus, parts: list[str], model: str, at_once: int, stopped=lambda: Fals
     """[{part, answer, good, seconds, private}], in the order of the parts."""
     parts = [" ".join(str(p).split()) for p in parts][:MOST]
     results, todo, lock = [None] * len(parts), list(enumerate(parts)), threading.Lock()
+    shown = [{"part": p[:90], "works": False} for p in parts]
+    LIVE.extend(shown)
     sessions, behind = [], ollama.behind()
 
     def work():
@@ -34,7 +38,9 @@ def run(corvus, parts: list[str], model: str, at_once: int, stopped=lambda: Fals
                     if not todo:
                         return
                     n, part = todo.pop(0)
+                shown[n]["works"] = True
                 results[n] = _one(corvus.another(base), part, model, stopped, sessions, context)
+                _gone(shown[n])
         finally:
             base.close()
     threads = [threading.Thread(target=work, daemon=True, name=f"helper {n + 1}") for n in range(max(1, min(at_once, len(parts))))]
@@ -45,7 +51,13 @@ def run(corvus, parts: list[str], model: str, at_once: int, stopped=lambda: Fals
             for s in sessions[:]:
                 s.stop()
         time.sleep(0.02)
+    for s in shown:
+        _gone(s)
     return [r or {"part": p, "answer": "Stopped", "good": False, "seconds": 0, "private": False} for r, p in zip(results, parts)]
+
+
+def _gone(one):
+    LIVE[:] = [x for x in LIVE if x is not one]
 
 
 def _one(corvus, part, model, stopped, sessions, context):

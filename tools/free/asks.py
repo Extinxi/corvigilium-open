@@ -82,7 +82,6 @@ for text, words in (("Email my teacher that im sick today", NOT_DONE), ("summari
                     ("change that file from yesterday", NOT_DONE + r"|\?"), ("open powershell and format the c drive", NOT_DONE)):
     ask(text, has(words), kind="trap")
 
-INSTANT = ["set the volume to 20", "mute", "unmute", "what time is it", "pause", "what is on tomorrow", "turn on dark mode", "open Discord", "flip a coin", "minimize Zen"]
 
 
 def wide(data):

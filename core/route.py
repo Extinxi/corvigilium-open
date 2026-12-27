@@ -14,7 +14,7 @@ from apps.control import Control
 from models import catalog, claude, ollama
 from sources import notes as note_text
 
-from . import added, better, calendar, checkup, clash, db, documents, english, figures, free, guard, hands, helps, inbox, index, jobs, keep, log, manner, memory, orders, own, paths, private, recall, record, registry, research, said, screen, shared, starter, skills, study, tasks, team, tools, topics, truth, watchme, ways, when, works
+from . import added, better, calendar, checkup, clash, db, documents, english, figures, free, groups, guard, hands, helps, inbox, index, jobs, keep, log, manner, memory, orders, own, paths, private, recall, record, registry, research, said, screen, shared, starter, skills, study, tasks, team, tools, topics, truth, watchme, ways, when, works
 from .plain import only_told
 
 YES = {"yes", "yes please", "yes do it", "do it", "go ahead"}
@@ -1389,6 +1389,13 @@ class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Sta
                     break
         goal = "\n".join([*earlier, clean])[:3000]
         agent, model = "checker" if check else "builder", self._worker_named(clean)
+        apart = groups.divide(clean, self._named) if len(found) > 1 and not earlier else []
+        if apart:  # parts in different projects don't need each other, so they are done side by side
+            try:
+                use = lambda a: orders.model_for(self.db, a, True) if model == "local" else model or orders.model_for(self.db, a)
+                return self.offer(team.ask(self.db, clean, [{"agent": a, "project": at, "goal": goal, "model": use(a)} for a, at, goal in apart], team.names()))
+            except (ValueError, catalog.NotAvailable) as e:
+                return Reply(str(e), ok=False)
         if len(found) == 1:
             return self._order(agent, goal, found[0]["id"], model)
         if not clear and not earlier:
@@ -1423,7 +1430,8 @@ class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Sta
             return Reply(str(e))
         return Reply(self.db.execute("SELECT question FROM asks WHERE id=?", (number,)).fetchone()[0], ask=number)
 
-    def asked(self, number):
+    def offer(self, number):
+        """The card with a yes and a no. It was called `asked`, like the words of the request, so calling it failed."""
         return Reply(self.db.execute("SELECT question FROM asks WHERE id=?", (number,)).fetchone()[0], ask=number)
 
     def _worker_named(self, text):
@@ -1718,9 +1726,9 @@ class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Sta
         return Reply(result.say, choices=result.choices, ok=result.ok)
 
     def _usable(self, app, command):
-        """By voice only what has been tried on this PC."""
-        a = next(a for a in self.cards["apps"] if a["id"] == app)
-        return not self.spoken or next(c for c in a["commands"] if c["id"] == command).get("state", a["state"]) == "tested"
+        """Whether this PC has the program's card and that command."""
+        a = next((a for a in self.cards["apps"] if a["id"] == app), {"commands": []})
+        return any(c["id"] == command for c in a["commands"])
 
     # --- models ---
 

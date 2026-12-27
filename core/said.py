@@ -17,10 +17,6 @@ def last(db: sqlite3.Connection, count: int = 20) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def rate(db: sqlite3.Connection, number: int, thumb: int | None, why: str | None = None) -> None:
-    """1 is thumbs up, -1 is thumbs down, None takes it back. Only answers can be rated."""
-    db.execute("UPDATE said SET rating=?, why=? WHERE id=? AND who='corvus'", (thumb, why, number))
-
 
 def search(db: sqlite3.Connection, words: str, limit: int = 10, *, all_words: bool = False, since: str = "", until: str = "", private_too: bool = True) -> list[dict]:
     """Messages with these words, the best first. The owner's own come before answers that only repeat them."""

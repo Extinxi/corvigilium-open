@@ -1,5 +1,5 @@
 {
-  "about": "What Corvus can do in each app. One card per app, explained in Corvus App Control.md. Data only, no code. 'say' has the sentences, in English. 'state' is draft until the card has been tried on this PC, and a command can have its own 'state' when it waits longer than its card. Only tested cards work by voice. 'stop' alone always stops Corvus and is never matched to an app. 'leaves_pc' means words are sent to the internet, so the sign lights up.",
+  "about": "What Corvus can do in each app. One card per app, explained in Corvus App Control.md. Data only, no code. 'say' has the sentences, in English. 'state' is draft until the card has been tried on this PC, and a command can have its own 'state' when it waits longer than its card. A draft works too, by voice as in writing, and the list of commands says that it hasn't been tried. 'stop' alone always stops Corvus and is never matched to an app. 'leaves_pc' means words are sent to the internet, so the sign lights up.",
   "updated": "2026-12",
   "levels": ["at_once", "undo", "ask", "click", "never"],
   "routes": ["link", "command", "local_api", "windows_media", "hotkey", "named_button", "screen"],
@@ -35,8 +35,8 @@
         {"id": "like", "say": ["like this song", "like this", "i like this song"], "route": "named_button", "do": "press the button named exactly Like in the player bar. It becomes Unlike", "check": "the button is named Unlike", "level": "undo", "undo": "unlike"},
         {"id": "unlike", "say": ["unlike this song", "unlike this", "remove the like"], "route": "named_button", "do": "press Unlike", "check": "the button is named Like", "level": "undo", "undo": "like"},
         {"id": "add_to_playlist", "say": ["add this to {playlist}", "add this song to {playlist}", "add this to my playlist", "add this song to my playlist"], "slots": {"playlist": "one of the owner's own playlists. If none was said, ask which"}, "route": "named_button", "do": "Queue, the song's More options, Add to playlist, the playlist", "check": "Liner says Added to playlist", "level": "undo", "undo": "remove_from_playlist"},
-        {"id": "remove_from_playlist", "say": ["remove this from {playlist}", "remove this song from {playlist}"], "route": "named_button", "do": "the playlist, the song's More options, Remove from playlist, and Confirm only if it names this song", "check": "the question is gone", "level": "undo", "undo": "add it again"},
-        {"id": "rename_playlist", "state": "draft", "say": ["rename {playlist}", "rename {playlist} to {new_name}", "change the name of {playlist} to {new_name}", "rename my playlist {playlist}"], "route": "named_button", "do": "open the playlist, More, Rename. The owner types the name, because the field can't be written from outside", "check": "none", "level": "at_once"}
+        {"id": "remove_from_playlist", "say": ["remove this from {playlist}", "remove this song from {playlist}"], "route": "named_button", "do": "the playlist, the song's More options, Remove from playlist, and Confirm only if it names this song", "check": "the question is gone", "level": "at_once"},
+        {"id": "rename_playlist", "state": "draft", "say": ["rename the playlist {playlist}", "rename my playlist {playlist}", "rename the playlist {playlist} to {new_name}", "change the name of the playlist {playlist} to {new_name}"], "route": "named_button", "do": "open the playlist, More, Rename. The owner types the name, because the field can't be written from outside", "check": "none", "level": "at_once"}
       ]
     },
     {
@@ -152,7 +152,7 @@
         {"id": "dark_mode", "say": ["turn on dark mode", "dark mode", "dark mode on", "turn dark mode on", "use dark mode"], "level": "undo", "about": "Dark Windows and programs"},
         {"id": "light_mode", "say": ["turn on light mode", "light mode", "turn off dark mode", "dark mode off", "turn dark mode off", "use light mode"], "level": "undo", "about": "Light Windows and programs"},
         {"id": "night_light", "say": ["turn on night light", "turn off night light", "night light", "turn on the night light", "turn off the night light"], "level": "at_once", "about": "Opens its page in the settings, because Windows has no other way in"},
-        {"id": "open_bin", "say": ["open the recycle bin", "open the trash", "open the bin", "show me the recycle bin", "open recycle bin"], "level": "at_once", "about": "Shows what is in the Recycle Bin"},
+        {"id": "open_bin", "say": ["open the recycle bin", "open the trash", "open the bin", "bring up the recycle bin", "open recycle bin"], "level": "at_once", "about": "Shows what is in the Recycle Bin"},
         {"id": "last_window", "say": ["go back to the last window", "switch window", "switch windows", "last window", "go to the last window", "the other window"], "level": "at_once", "about": "The window you had in front before"},
         {"id": "close_all", "say": ["close all windows", "close everything", "close all my windows", "close all programs", "close all apps"], "level": "at_once", "about": "Asks first. Each program can still ask about unsaved work"},
         {"id": "close_all_exact", "say": [], "level": "ask", "about": "Closes them"},

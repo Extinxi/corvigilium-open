@@ -252,7 +252,7 @@ class Talk:
 
 
 def hold_key(talk: Talk, done: Callable, end: threading.Event, key: int = 0xA3, down: Callable[[int], bool] | None = None) -> None:
-    """Right Ctrl, held alone. Another key at the same time makes it an ordinary shortcut, and nothing is heard.
+    """Right Ctrl, held alone. Another key or a mouse button at the same time makes it an ordinary shortcut, and nothing is heard.
 
     Nothing is recorded about keys. While Right Ctrl is held, it only asks whether any other key is down.
     """
@@ -262,7 +262,7 @@ def hold_key(talk: Talk, done: Callable, end: threading.Event, key: int = 0xA3, 
 
         def down(k):
             return bool(user32.GetAsyncKeyState(k) & 0x8000)
-    others = [k for k in range(8, 255) if k not in (key, 0x11, 0x10, 0x12) and not 0xE8 <= k <= 0xFF]
+    others = [k for k in (1, 2, 4, 5, 6, *range(8, 255)) if k not in (key, 0x11, 0x10, 0x12) and not 0xE8 <= k <= 0xFF]
     while not end.wait(0.03):
         if not down(key):
             continue

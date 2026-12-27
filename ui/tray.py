@@ -11,14 +11,14 @@ ICON = Path(__file__).with_name("corvigilium.ico")
 
 class Tray:
     """The sign by the clock, with its menu and notifications."""
-    def __init__(self, form, on_open, on_quit):
+    def __init__(self, on_open, on_quit):
         import clr
         clr.AddReference("System.Windows.Forms")
         clr.AddReference("System.Drawing")
         import System.Windows.Forms as WinForms
         from System.Drawing import Font, FontStyle, Icon
 
-        self._forms, self._on_open, self._on_click = WinForms, on_open, on_open
+        self._forms = WinForms
         self._menu = WinForms.ContextMenuStrip()
         open_it = WinForms.ToolStripMenuItem("Open Corvigilium")
         open_it.Font = Font(open_it.Font, FontStyle.Bold)
@@ -37,11 +37,10 @@ class Tray:
         self._icon.Text, self._signs = NAME, None
         self._icon.ContextMenuStrip = self._menu
         self._icon.MouseClick += clicked
-        self._icon.BalloonTipClicked += lambda sender, args: self._on_click()
+        self._icon.BalloonTipClicked += lambda sender, args: on_open()
         self._icon.Visible = True
 
-    def notify(self, title, text, on_click=None):
-        self._on_click = on_click or self._on_open
+    def notify(self, title, text):
         self._icon.ShowBalloonTip(10_000, title, text or " ", getattr(self._forms.ToolTipIcon, "None"))
 
     def hears(self, on: bool) -> None:

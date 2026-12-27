@@ -45,7 +45,7 @@ class CalendarTest(World):
         self.assertEqual(len(cal.reminders(self.db, datetime(2027, 2, 1, 9, 31))), 1)
         self.assertEqual(cal.reminders(self.db, datetime(2027, 2, 1, 9, 32)), [])
 
-    def test_school_note_both_ways(self):
+    def test_school_note(self):
         def change(d):
             d["vaults"][1].update(name="School", folder="School")
         registry.edit(change)
@@ -54,11 +54,6 @@ class CalendarTest(World):
         f.write_bytes(head.encode())
         self.note("School", "Subjects/Math/Hand-in.md", "---\ntype: assignment\ndate: 2027-01-01\ndue:\n---\n")
         self.assertEqual(self.days("2027-01-02", "2027-01-20"), [("Fractions", "2027-01-12")])
-        cal.move_school("Subjects/Math/Test.md", date(2027, 1, 14))
-        self.assertEqual(f.read_bytes().decode(), head.replace("date: 2027-01-12\r\nstatus", "date: 2027-01-14\r\nstatus"))
-        self.assertEqual(self.days("2027-01-14"), [("Fractions", "2027-01-14")])
-        with self.assertRaises(PermissionError):
-            cal.move_school("../../secret.md", date(2027, 1, 1))
 
     def test_export_and_read_back(self):
         uid = cal.add(self.db, "Lesson æøå", "2027-03-22T10:00", "2027-03-22T11:00", repeats="FREQ=WEEKLY;COUNT=4")

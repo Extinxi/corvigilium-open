@@ -57,6 +57,8 @@ Numbers are from one ordinary gaming PC and small tests.
 | A model called failing work finished | It judged itself | The app runs the tests, and another agent checks |
 | A small question waited 43 s while agents worked | They held the model | Background work lets go at once when you say something, and asks again afterwards |
 | Every turn between an agent and the talk took 14 s extra | They asked for different context sizes, so the model was loaded again | One size for both |
+| "Let agents work side by side" always failed in the real app, and no test saw it | A text and a function in the same class had the same name | The function has a name of its own, and a test goes the whole way from the sentence to the card |
+| Eight long files were read one by one, for a minute, and the answer was wrong | The model chose the way itself | Code refuses single reading of such files and points to the helpers |
 | An agent did the same step ten times | Nothing told it so | It is told what it has seen before, and that the answer won't change |
 
 ## Safety

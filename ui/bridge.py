@@ -12,7 +12,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from core import backup, better, calendar, checkup, connect, db, files, guard, hands, helps, index, jobs, log, memory, orders, own, paths, plain, record, registry, said, screen, shared, tasks, team, truth, version, worker, works
+from core import backup, better, calendar, checkup, connect, crew, db, files, groups, guard, hands, helps, index, jobs, log, memory, orders, own, paths, plain, record, registry, said, screen, shared, tasks, team, truth, version, worker, works
 from core.route import Corvus
 from models import catalog, claude, ollama
 
@@ -69,6 +69,7 @@ class Bridge:
         self._restart = lambda: None         # app.py puts in how
         self._window = lambda what: None     # app.py puts in how
         self._small = lambda show: None      # app.py puts in how
+        self._bring = lambda show: None      # app.py: the big window comes up and shows a page
         self._code = None                    # and the code window
         self._pick_file = lambda save: None  # app.py puts in the Windows box
         self._pick_folder = lambda: None
@@ -165,7 +166,7 @@ class Bridge:
         last, fresh = log.last_id(self._db), self._fresh()  # first, so nothing that happens meanwhile is missed
         return {"last": last, "fresh": fresh, "buildings": data.get("buildings", []), "groups": data.get("groups", []),
                 "symbols": registry.symbols(data), "homes": self._homes(),
-                "working": [{k: r[k] for k in ("job", "project", "agent", "model", "goal")} for r in self._db.execute("SELECT * FROM jobs JOIN job_runs ON job=id WHERE state='running'") if truth.alive(r)],
+                "working": [{k: r[k] for k in ("job", "project", "agent", "model", "goal")} | {"team": (team.of(self._db, r["job"]) or {"id": 0})["id"]} for r in self._db.execute("SELECT * FROM jobs JOIN job_runs ON job=id WHERE state='running'") if truth.alive(r)],
                 "talk": said.last(self._db, 30), "problems": dict(self._engine.problems) if self._engine else {}}
 
     @answers
@@ -174,7 +175,7 @@ class Bridge:
         said_last = self._db.execute("SELECT coalesce(max(id),0) FROM said").fetchone()[0]
         return {"fresh": self._fresh(), "events": log.newer_than(self._db, int(last)), "said": said_last,
                 "voice": {"state": self._voice.state, "name": self._voice.name_on, "hears": self._voice.hears} if self._voice else {"state": "off", "name": False, "hears": False},
-                "local_only": shared.local_only(self._db), "sees": bool(self._engine and self._engine.eyes and self._engine.eyes.watching), "spoken": self._heard, "step": self._step, "writing": self._writing,
+                "local_only": shared.local_only(self._db), "sees": bool(self._engine and self._engine.eyes and self._engine.eyes.watching), "spoken": self._heard, "step": self._step, "crew": list(crew.LIVE), "writing": self._writing,
                 "version": version.STARTED, "update": version.here() not in ("", version.STARTED)}
 
     @answers
@@ -425,7 +426,7 @@ class Bridge:
     def agents(self):
         """The newest jobs, and what each agent is."""
         rows = self._db.execute("SELECT * FROM jobs JOIN job_runs ON job=id ORDER BY id DESC LIMIT 50").fetchall()
-        return {"agents": [{"id": a, **worker.sheet(a)} for a in orders.WHO], "jobs": [{**dict(r), "says": truth.state(r), "line": truth.line(r), "held": r["resume_at"] == jobs.HELD, "local": jobs.is_local(r["model"]), "team": (team.of(self._db, r["id"]) or {"goal": ""})["goal"]} for r in rows],
+        return {"groups": [{k: g[k] for k in ("id", "name", "means")} for g in groups.GROUPS], "agents": [{"id": a, "group": groups.of(a), **worker.sheet(a)} for a in orders.WHO], "jobs": [{**dict(r), "says": truth.state(r), "line": truth.line(r), "held": r["resume_at"] == jobs.HELD, "local": jobs.is_local(r["model"]), "team": (team.of(self._db, r["id"]) or {"goal": ""})["goal"]} for r in rows],
                 "halted": bool(self._engine and self._engine.halted)}
 
     @answers
@@ -489,11 +490,6 @@ class Bridge:
     def ask_claude(self, text: str):
         """The button under an answer that needs Claude. The click is the yes, for this one question."""
         return self._hear(text, claude=True)
-
-    @answers
-    def rate(self, number: int, thumb: int | None, why: str | None = None):
-        said.rate(self._db, int(number), thumb, why)
-        better.rated(self._db, int(number), thumb)
 
     @answers
     def local_table(self):
@@ -623,6 +619,12 @@ class Bridge:
     @answers
     def small_hide(self):
         self._small(False)
+
+    @answers
+    def bring(self, show: dict):
+        """From the small window: what it can't show itself comes up in the big one."""
+        self._small(False)
+        self._bring(dict(show))
 
     @answers
     def screen_settings(self):

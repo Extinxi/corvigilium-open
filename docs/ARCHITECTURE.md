@@ -23,6 +23,7 @@ One Python program with one window. The core decides, the window only shows and 
 | `core/private.py` | What is never kept, and what never goes to Claude | |
 | `core/screen.py`, `apps/sight.py`, `core/watchme.py` | What is in the window in front, and learning a task by watching | Look into password programs or private windows |
 | `core/takeover.py`, `apps/wheel.py`, `apps/overlay.py` | Mouse and keyboard, with the stop | Type passwords, use terminals or running games |
+| `core/groups.py` | The rules for when work gets a group | Leave the choice to a model |
 | `core/crew.py`, `core/team.py` | Local helpers side by side, and one task split over agents | |
 | `core/browser.py`, `core/web.py`, `core/research.py`, `core/connect.py` | A browser of its own, single pages, research, and connectors (MCP) | Use your own browser's cookies or passwords |
 | `core/helps.py`, `core/tasks.py`, `core/ways.py`, `core/study.py` | Suggestions, things for later, ways of working, quizzes | Disturb you in a game or a call |

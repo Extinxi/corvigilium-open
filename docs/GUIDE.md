@@ -43,6 +43,8 @@ Say **"take over and ..."**, for example "take over and fill in this form". With
 - "Split this over three agents: ..." for tasks with parts that don't depend on each other.
 - When it is finished you see what changed, and can take it back.
 
+You don't have to choose how many. Easy questions are answered by one. Long reading, broad research and work in several projects get a group by themselves. In the universe, agents of the same kind stay near each other, a team at work is joined by threads, and helpers that read circle round Corvus.
+
 | Agent | May read | May change |
 | --- | --- | --- |
 | Librarian | Your vaults | Your vaults |

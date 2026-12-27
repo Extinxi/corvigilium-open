@@ -11,7 +11,7 @@ out = os.fdopen(os.dup(1), "w", encoding="utf-8")
 sys.stdout = sys.stderr
 
 from apps import run
-from core import checkup, db, index, jobs, record, registry, works
+from core import checkup, crew, db, index, jobs, record, registry, works
 from tests.test_apps import FakePC
 from ui.bridge import Bridge
 
@@ -40,6 +40,9 @@ for line in sys.stdin:
         jobs.beat(base, [reply["data"]])  # only what gives a sign of life is shown at work
     elif name == "test_job_end":
         reply = {"ok": True, "data": jobs.finish(base, args[0], "Done", proof="test")}
+    elif name == "test_crew":  # helpers that read, as core/crew.py shows them
+        crew.LIVE[:] = args[0]
+        reply = {"ok": True, "data": None}
     elif name == "test_checkup":  # what is on this PC. Nothing is asked on the internet
         checkup.run(base, only=["projects", "backup", "posts"])
         reply = {"ok": True, "data": None}

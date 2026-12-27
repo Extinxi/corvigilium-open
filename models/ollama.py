@@ -114,7 +114,7 @@ def _as_form(one: dict, schema: dict) -> str:
 
 
 class Session:
-    """The four calls every connection has: start, send, stop, usage_left."""
+    """The three calls every connection has: start, send, stop."""
 
     def __init__(self, model: str, system: str = "", context: int = 16384):
         self.model, self.context = model, context
@@ -300,5 +300,3 @@ class Session:
     def stop(self) -> None:
         self._stop.set()
 
-    def usage_left(self) -> None:
-        return None  # local models have no limit

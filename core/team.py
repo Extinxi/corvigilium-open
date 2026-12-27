@@ -11,6 +11,7 @@ import sqlite3
 from . import guard, jobs, registry, worker
 
 MOST = 3
+WRITES = ("builder", "librarian")
 ENDED = ("done", "partly", "failed", "stopped")
 TOGETHER = """Put the answers of {n} agents together into one answer to this task: {goal}
 
@@ -38,6 +39,8 @@ def ask(db, goal: str, parts: list[dict], names: dict[str, str]) -> int:
             raise ValueError("Corvigilium itself is changed by one builder, on a copy")
         if p["project"] not in names:
             raise ValueError("That project is paused, or it isn't in the list")
+        if p["agent"] in WRITES and sum(q["agent"] in WRITES and q["project"] == p["project"] for q in parts) > 1:
+            raise ValueError("Two that change the same project would only wait for each other. Give it to one with start_job")
         if "deepseek-chat" in p["model"]:
             raise ValueError("That model only chats. Choose another one")
     goal = " ".join(goal.split())

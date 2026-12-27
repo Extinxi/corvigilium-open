@@ -140,7 +140,7 @@ def usage(moment: datetime | None = None) -> Usage:
 # --- talking ---
 
 class Session:
-    """One conversation, with the same four calls as the local models: start, send, stop, usage_left."""
+    """One conversation, with the same three calls as the local models: start, send, stop."""
 
     def __init__(self, model: str, system: str, tools: list[Tool] = (), *, web: Callable[[str], str | None] | None = None,
                  client: Callable | None = None, live: bool = False,
@@ -286,9 +286,6 @@ class Session:
         """Safe from any thread. The conversation can't be used after this."""
         self._stopped.set()
         self._interrupt()
-
-    def usage_left(self) -> Usage:
-        return usage()
 
     @property
     def usable(self) -> bool:

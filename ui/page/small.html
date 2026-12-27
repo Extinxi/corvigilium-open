@@ -18,15 +18,17 @@ let asked = '', busy = false;
 async function ask(name, ...args) { const r = await pywebview.api[name](...args); if (!r.ok) throw new Error(r.say); return r.data; }
 function buttons(list) { $('row').replaceChildren(...list.map(([name, work]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = work; return b; })); }
 async function say(text, how = 'hear') {
-  if (busy && !/^\W*stopp?\W*$/i.test(text)) return;
+  if (busy && !/^\W*stopp?\W*$/i.test(text)) { q.value = text; return; } // it isn't lost
   busy = true; $('answer').textContent = 'Thinking'; buttons([['Stop', () => ask('stop')]]);
   try {
     const r = await ask(how, text); if (how === 'hear') asked = text;
     $('answer').textContent = r.text || 'Done';
-    buttons([...(r.choices ?? []).map(c => [c, () => say(r.whole ? c : r.lead ? `${r.lead} ${c}` : /^use |^switch /i.test(asked) ? `use ${c}` : `${asked.split(' ')[0]} ${c}`)]), ...(r.needs_claude ? [['Ask Claude', () => say(asked, 'ask_claude')]] : [])]);
+    if (r.show && Object.keys(r.show).length) { ask('bring', r.show).catch(() => {}); }
+    buttons([...(r.ask ? [['Yes', () => reply(r.ask, true)], ['No', () => reply(r.ask, false)]] : []), ...(r.choices ?? []).map(c => [c, () => say(r.whole ? c : r.lead ? `${r.lead} ${c}` : /^use |^switch /i.test(asked) ? `use ${c}` : `${asked.split(' ')[0]} ${c}`)]), ...(r.needs_claude ? [['Ask Claude', () => say(asked, 'ask_claude')]] : [])]);
   } catch (e) { $('answer').textContent = e.message; buttons([]); }
   busy = false; q.focus();
 }
+async function reply(number, yes) { buttons([]); try { $('answer').textContent = await ask('answer', number, yes) || (yes ? 'Yes' : 'No'); } catch (e) { $('answer').textContent = e.message; } q.focus(); }
 async function opened() { // called each time the shortcut shows the window
   if (!busy) { $('answer').textContent = ''; buttons([]); }
   q.focus(); q.select();

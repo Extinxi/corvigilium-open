@@ -1,5 +1,5 @@
 // The Spatium view: everything you have as a universe you can fly around in. Loaded the first time it is opened, and only drawn while it is open.
-// A subject is a galaxy, a group is a smaller system inside it, a project is a planet, each thing to do is a moon, and each agent is a small cloud.
+// A subject is a galaxy, a group is a smaller system inside it, a project is a planet, each thing to do is a moon, and each agent is a small cloud, close to the others in its group.
 // Everything is loose dots without names. Point at something and its dots gather into its symbol, with the name under it. A moving pointer brushes the dots along, and they drift back. Nothing is made bigger by pointing at it.
 // Corvigilium is the centre. Names, order and symbols come from the project list, so nothing here is made up; only the dust and the far stars are decoration.
 const Uni = (() => {
@@ -54,8 +54,19 @@ float day=smoothstep(-.15,.75,dot(N,L));float rim=pow(1.-max(0.,dot(N,normalize(
     }
     // what changes often: the moons, what is paused, and who is at work
     const live = n => { const m = nodes.get(n.id); m.state = n.state; m.tasks = n.tasks ?? []; m.open = n.open; m.means = n.means; if (!m.kids.length) m.mat.uniforms.dim.value = m.state === 'active' ? 1 : .42; const want = Math.min(6, m.tasks.length); while (m.moons.length > want) m.moons.pop().removeFromParent(); while (m.moons.length < want) { const b = new T.Group(); b.add(new T.Mesh(CORE, BLACK), points(SMALL, ballMat(m.id + m.moons.length), 2)); b.scale.setScalar(.085); m.g.add(b); m.moons.push(b); } n.kids.forEach(live); }; live(tree);
-    const old = new Map(folk.map(f => [f.id, f])); folk = agents.map((a, i) => { const f = old.get(a.id) ?? { id: a.id, p: null, i, o: points(signGeo(a.shape, a.id, 420), signMat(), 4), form: 0, turn: i / agents.length * TAU }; f.name = a.name; f.goal = a.goal; f.at = nodes.has(a.at) ? a.at : null; if (!f.o.parent) scene.add(f.o); return f; }); for (const [id, f] of old) if (!agents.some(a => a.id === id)) { drop(f.o); }
+    const old = new Map(folk.map(f => [f.id, f])), sets = [...new Set(agents.filter(a => !a.reads).map(a => a.group))]; folk = agents.map((a, i) => {
+      const f = old.get(a.id) ?? { id: a.id, p: null, o: points(signGeo(a.shape, a.id, 420), signMat(), 4), form: 0, turn: a.reads ? i * 2.4 : 0, round: Math.max(0, sets.indexOf(a.group)) / sets.length * TAU, ring: .95 + .1 * (i % 3), tilt: tiltOf(a.id, .9), plane: tiltOf('agents', .5) };
+      Object.assign(f, { name: a.name, goal: a.goal, group: a.group, of: a.of, team: a.team, reads: a.reads, dim: a.dim, at: nodes.has(a.at) ? a.at : null }); if (!f.o.parent) scene.add(f.o); return f; });
+    for (const f of folk) { const L = folk.filter(o => o.group === f.group && !o.at); f.many = Math.max(1, L.length); f.nr = Math.max(0, L.indexOf(f)); } for (const [id, f] of old) if (!agents.some(a => a.id === id)) { drop(f.o); }
     return fresh;
+  }
+
+  // ---- threads of dots that run between agents that belong together
+  const PER = 56, thread = points(geo({ position: [new Float32Array(PER * 24 * 3), 3], q: [new Float32Array(PER * 24), 1] }), mat('attribute float q;void main(){vec4 e=viewMatrix*vec4(position,1.);b=q*on;gl_Position=projectionMatrix*e;gl_PointSize=clamp(.07*px/-e.z,1.9,3.4);}'), 3); scene.add(thread);
+  function joined() {
+    const L = [], ring = (A, bright) => A.forEach((f, i) => { if (f.p && A.length > 1 && (i || A.length > 2)) L.push([A[(i || A.length) - 1].p, f.p, bright]); }), sets = new Map(); // each to the next, and the last to the first
+    for (const f of folk) if (f.reads) { if (!f.dim && f.p) L.push([f.p, root.pos, 1]); } else { const k = f.team || (f.at ? '' : f.group); if (k) sets.set(k, [...(sets.get(k) ?? []), f]); }
+    for (const [k, A] of sets) ring(A, k.startsWith('team ') ? 1 : .7); return L;
   }
 
   // ---- the camera. It follows what is open, also while that moves, or flies freely.
@@ -78,7 +89,14 @@ float day=smoothstep(-.15,.75,dot(N,L));float rim=pow(1.-max(0.,dot(N,normalize(
       n.warm = (n.warm ?? 0) + ((hot === n.id ? 1 : 0) - (n.warm ?? 0)) * ease(dt, 8); n.mat.uniforms.hot.value = n.warm; if (n.sign) { n.sign.quaternion.copy(cam.quaternion); n.sign.rotateY(Math.sin(time * .3 + n.depth) * .3); } else n.mat.uniforms.sun.value.copy(n.up.pos);
       n.moons.forEach((m, i) => { const a = time * (.35 - i * .03) + i * 2.4, r = .72 + i * .05; m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r).applyQuaternion(n.moonTilt ??= tiltOf(n.id + 'moon', .5)); const u = m.children[1].material.uniforms; u.sun.value.copy(n.up.pos); }); n.kids.forEach(each);
     }; each(root);
-    folk.forEach((f, i) => { const n = nodes.get(f.at) ?? root, work = !!f.at, r = work ? .95 + .1 * (i % 3) : root.now * (LOOK.phone ? .8 : 1) * (.8 + .16 * (i % 4)); f.turn += dt * mo * (work ? .8 : .11 + .02 * (i % 3)); if (hot === 'agent ' + f.id) f.turn -= dt * mo * (work ? .8 : .11 + .02 * (i % 3)); v.set(Math.cos(f.turn) * r, 0, Math.sin(f.turn) * r).applyQuaternion(f.tilt ??= tiltOf(f.id, .9)).add(n.pos); f.p ??= v.clone(); f.p.lerp(v, f.near = v.distanceTo(f.p) < .3 && !(dt > .2) ? 1 : ease(dt, 2.2)); const h = hot === 'agent ' + f.id; f.form += ((h ? 1 : 0) - f.form) * ease(dt, 3.2); f.o.position.copy(f.p); f.o.quaternion.copy(cam.quaternion); f.now = Math.max(work ? .34 : .8, (work ? 16 : 24) / (H / (2 * half * Math.max(.1, f.p.distanceTo(cam.position))))); f.o.scale.setScalar(f.now); const u = f.o.material.uniforms; u.form.value = f.form; u.hot.value = f.form + (work ? .5 : 0); });
+    // Agents that belong together are a small system of their own round the middle. At work each one circles its planet, and a team stays joined. Helpers that read are near the middle.
+    folk.forEach(f => {
+      const n = nodes.get(f.at) ?? root, work = !!f.at, still = hot === 'agent ' + f.id ? 0 : dt * mo; f.turn += still * (work ? .8 : f.reads ? .5 : .3); f.round += still * .11;
+      if (work) v.set(Math.cos(f.turn) * f.ring, 0, Math.sin(f.turn) * f.ring).applyQuaternion(f.tilt).add(n.pos);
+      else { const R = root.now * (LOOK.phone ? .8 : 1) * (f.reads ? .95 : 1.9), a = f.reads ? f.turn : f.round, r = f.many > 1 && !f.reads ? Math.max(.95, (f.now ?? 0) * (f.many > 2 ? 1.05 : .9)) : 0; v.set(Math.cos(a) * R, 0, Math.sin(a) * R).applyQuaternion(f.reads ? f.tilt : f.plane).add(root.pos); const b = f.turn + f.nr / f.many * TAU; if (r) { w.set(Math.cos(b) * r, Math.sin(b) * r * .8, 0).applyQuaternion(cam.quaternion); v.add(w); } }
+      f.p ??= v.clone(); f.p.lerp(v, f.near = v.distanceTo(f.p) < .3 && !(dt > .2) ? 1 : ease(dt, 2.2)); const h = hot === 'agent ' + f.id; f.form += ((h ? 1 : 0) - f.form) * ease(dt, 3.2); f.o.position.copy(f.p); f.o.quaternion.copy(cam.quaternion);
+      f.now = Math.max(work ? .34 : f.reads ? .5 : .8, (work || f.reads ? 16 : 24) / (H / (2 * half * Math.max(.1, f.p.distanceTo(cam.position))))); f.o.scale.setScalar(f.now); const u = f.o.material.uniforms; u.form.value = f.form; u.hot.value = f.form + (work || f.reads && !f.dim ? .5 : 0); u.dim.value = f.dim ? .5 : 1; });
+    { const p = thread.geometry.attributes.position, q = thread.geometry.attributes.q; let i = 0; for (const [a, b, bright] of joined()) for (let k = 0, N = Math.max(5, Math.min(PER, a.distanceTo(b) * H / (2 * half * Math.max(.1, a.distanceTo(cam.position))) / 7 | 0)); k < N && i < p.count; k++, i++) { const u = (k / N + time * .06) % 1, z = Math.sin(u * Math.PI); v.lerpVectors(a, b, u); v.y += z * .12; p.setXYZ(i, v.x, v.y, v.z); q.setX(i, z * bright); } thread.geometry.setDrawRange(0, i); p.needsUpdate = q.needsUpdate = true; }
     labels(on);
   }
 
@@ -92,7 +110,7 @@ float day=smoothstep(-.15,.75,dot(N,L));float rim=pow(1.-max(0.,dot(N,normalize(
     const big = [...nodes.values()].filter(n => n.core && n.r > 26 && n.see);
     for (const [id, n] of L) {
       let b = tags.get(id); if (!b) { b = document.createElement('button'); if (n.pos) b.dataset.star = id; else b.dataset.crew = n.id; tell.put(b, tell.html`<span></span>`); b.onpointerenter = b.onfocus = () => { hot = id; }; b.onpointerleave = b.onblur = () => { if (hot === id) hot = null; }; box.append(b); tags.set(id, b); }
-      const name = n.goal ? `${n.name}: ${n.goal}` : n.name; if (b._name !== name) { b._name = name; b.firstChild.textContent = name; b.setAttribute('aria-label', name); }
+      const name = n.goal ? `${n.name}: ${n.goal}` : n.of ? `${n.name}, one of the ${n.of}` : n.name; if (b._name !== name) { b._name = name; b.firstChild.textContent = name; b.setAttribute('aria-label', name); }
       seen.add(id); const size = Math.round(Math.max(44, Math.min(200, n.r * 2))), ok = on > .5 && n.see && n.x > 0 && n.x < wide && n.y > 60 && n.y < high - 40 && n.r < high * .6 && !big.some(o => o !== n && o.far < n.far && Math.hypot(o.x - n.x, o.y - n.y) < o.r);
       b.style.visibility = ok ? '' : 'hidden'; b.style.width = b.style.height = size + 'px'; b.style.zIndex = 220 - size; b.style.transform = `translate(${(n.x - size / 2).toFixed(1)}px,${(n.y - size / 2).toFixed(1)}px)`;
     }

@@ -47,7 +47,7 @@ const open = does(async (path, line) => {
 });
 const marks = t => P.problems(t.view, S.problems.filter(p => p.path === t.path));
 const save = does(async t => {
-  if (!t || !t.dirty && t.kind === 'file') return;
+  if (!t || !t.dirty && t.kind === 'file' || t.kind === 'diff' && !t.can) return;
   const doc = t.kind === 'file' ? t.view.state.doc.toString() : t.view.b.state.doc.toString(), r = await ask('save', S.project, t.path, doc, t.mark ?? null);
   t.mark = r.mark; if (doc === (t.kind === 'file' ? t.view : t.view.b).state.doc.toString()) dirty(t, false);
   S.problems = [...S.problems.filter(p => p.path !== t.path), ...r.problems]; if (t.kind === 'file') marks(t);
@@ -55,12 +55,12 @@ const save = does(async t => {
 });
 // Side by side. `can` tells whether the right side is the real file, which can be changed and saved
 function compare(path, before, now, { of = '', mark, can = true, heads = ['Before', 'Now'], made } = {}) {
-  show({ kind: 'diff', path, of, mark, make: t => {
-    const bar = can ? el('div', { class: 'bar' }, el('p', {}, path), el('span', { class: 'dim' }, 'The arrow takes one part back'), btn('Save what is left', () => save(t)), btn('Take it all back', does(async () => { const v = t.view.b; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: before } }); if (made?.new) { if (await box(`Put ${last(path)} in the Recycle Bin?`, [], 'Yes', 'It is a new file.')) { await ask('remove', S.project, path); drop(t); await after(); } } else { t.dirty = true; await save(t); await after(); } }))) : el('div', { class: 'bar' }, el('p', {}, path));
+  show({ kind: 'diff', path, of, mark, can, make: t => {
+    const bar = can ? el('div', { class: 'bar' }, el('p', {}, path), el('span', { class: 'dim' }, 'The arrow takes one part back'), btn('Save what is left', () => save(t)), btn('Take it all back', does(async () => { const v = t.view.b; if (made?.new) { if (await box(`Put ${last(path)} in the Recycle Bin?`, [], 'Yes', 'It is a new file.')) { await ask('remove', S.project, path); drop(t); await after(); } } else if (await box(`Take back every change in ${last(path)}?`, [], 'Yes', `It becomes as it was: ${heads[0].toLowerCase()}.`)) { v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: before } }); t.dirty = true; await save(t); await after(); } }))) : el('div', { class: 'bar' }, el('p', {}, path));
     t.pane.append(bar, el('div', { class: 'heads' }, el('span', {}, heads[0]), el('span', {}, heads[1]))); t.view = P.compare(t.pane, path, before, now, { changed: () => can && dirty(t) });
   } });
 }
-const diff = does(async path => { const c = await ask('changes', S.project, path); compare(path, c.before, c.now, { mark: c.mark, can: c.mark !== null, heads: ['Last commit', 'Now'] }); });
+const diff = does(async path => { const c = await ask('changes', S.project, path); compare(path, c.before, c.now, { mark: c.mark, can: c.mark !== null, made: { new: c.new }, heads: ['Last commit', 'Now'] }); });
 
 // --- the side ---
 function side() {
@@ -108,7 +108,7 @@ const SIDES = {
     const goal = el('textarea', { 'aria-label': 'What should change', placeholder: 'What should change?', oninput: e => { S.goal = e.target.value; } }); goal.value = S.goal;
     if (!S.plan) return [head('Let an agent change it'), goal, btn('Make a plan', does(async e => { e.target.disabled = true; tell('Thinking of a plan'); try { S.plan = await ask('plan', S.project, S.goal); tell(''); } finally { side(); } }), { class: 'main' }), el('p', { class: 'dim' }, 'You see the plan before anything is changed, and every change after.')];
     const steps = el('textarea', { 'aria-label': 'The plan', style: 'min-height:220px' }); steps.value = S.plan.steps.join('\n');
-    return [head('The plan'), el('p', {}, S.goal), steps, el('p', { class: 'dim' }, `One step on each line. Change what you want. It stays on this PC, with ${S.plan.model.replace(/^ollama:/, '')}.`), el('div', { class: 'buttons' }, btn('Start', does(async () => { const id = await ask('begin', S.project, S.goal, steps.value.split('\n').map(x => x.trim()).filter(Boolean)); S.job = await ask('made', id); side(); watch(id); }), { class: 'main' }), btn('Back', () => { S.plan = null; side(); }))];
+    return [head('The plan'), el('p', {}, S.goal), steps, el('p', { class: 'dim' }, `One step on each line. Change what you want. It stays on this PC, with ${S.plan.model.replace(/^ollama:/, '')}.`), el('div', { class: 'buttons' }, btn('Start', does(async e => { const b = e.target; b.disabled = true; let id; try { id = await ask('begin', S.project, S.goal, steps.value.split('\n').map(x => x.trim()).filter(Boolean)); } catch (x) { b.disabled = false; throw x; } S.job = await ask('made', id); side(); watch(id); }), { class: 'main' }), btn('Back', () => { S.plan = null; side(); }))];
   },
 };
 const old = does(async c => { const names = await ask('commit_files', S.project, c.id); const go = does(async path => { const d = await ask('commit_change', S.project, c.id, path); compare(path, d.before, d.now, { of: c.id, can: false, heads: ['Before', c.what] }); }); names.length === 1 ? go(names[0]) : pick(c.what, names.map(n => [n, () => go(n)])); });
@@ -117,7 +117,7 @@ const push = does(async () => { tell('Pushing'); await ask('push', S.project); t
 const git = does(async () => { const at = S.project, g = await ask('status', at); if (S.project !== at) return; S.git = { files: [], ...g }; $('branch').hidden = !g.git; $('branch').textContent = g.git ? `⎇ ${g.branch}` : ''; if (!(S.side === 'agent' || S.side === 'search')) side(); });
 async function after(path) { S.files = await ask('files', S.project); await git(); for (const t of S.tabs.filter(t => t.kind === 'file' && !t.dirty)) { if (!S.files.includes(t.path)) { drop(t); continue; } const r = await ask('read', S.project, t.path); if (r.mark !== t.mark) { t.mark = r.mark; t.view.dispatch({ changes: { from: 0, to: t.view.state.doc.length, insert: r.text } }); dirty(t, false); } } for (const t of S.tabs.filter(t => t.kind === 'diff' && t.path === path)) drop(t); await check(); }
 async function watch(id) { while (S.job?.id === id) { const j = await ask('made', id); if (S.job?.id !== id) return; const was = S.job; S.job = { ...j, ok: was.ok }; if (was.state !== j.state || was.step !== j.step || !was.answer !== !j.answer) if (S.side === 'agent') side(); if (!['waiting', 'running', 'paused', 'needs_you'].includes(j.state)) { await after(); return; } await new Promise(r => setTimeout(r, 1500)); } }
-const newFile = does(async () => { const v = await box('New file', [['Name, with folders if you want']], 'Make it'); if (v?.[0].trim()) { const path = v[0].trim().replaceAll('\\', '/'); await ask('save', S.project, path, '', null); S.files = await ask('files', S.project); await git(); open(path); } });
+const newFile = does(async () => { const v = await box('New file', [['Name, with folders if you want']], 'Make it'); if (v?.[0].trim()) { const path = v[0].trim().replaceAll('\\', '/'); if (S.files.some(f => f.toLowerCase() === path.toLowerCase())) throw new Error(`There is already a file called ${path}`); await ask('save', S.project, path, '', null); S.files = await ask('files', S.project); await git(); open(path); } });
 const check = does(async () => { const at = S.project, p = await ask('problems', at); if (S.project !== at) return; S.problems = p; S.tabs.filter(t => t.kind === 'file').forEach(marks); low(); });
 
 // --- under: the terminal and the problems ---
@@ -148,7 +148,7 @@ function pick(title, list, free) {
 }
 const branches = () => pick('Switch to a branch, or write the name of a new one', S.git.branches.filter(b => b !== S.git.branch).map(b => [b, does(async () => { await ask('switch', S.project, b); await after(); tell(`On ${b}`); })]), name => S.git.branches.includes(name) ? [] : [[`Make the branch ${name}`, does(async () => { await ask('switch', S.project, name, true); await git(); tell(`On ${name}`); })]]);
 const palette = () => pick('Find a file or a command', [
-  ['Save', () => save(S.tab)], ['New file', newFile], ...(S.tab?.kind === 'file' ? [['Rename this file', does(async () => { const t = S.tab, v = await box('New name', [['Name', t.path]], 'Rename'); if (v?.[0].trim() && v[0] !== t.path) { if (t.dirty) await save(t); await ask('rename', S.project, t.path, v[0].trim()); drop(t); await after(); open(v[0].trim()); } })], ['Put this file in the Recycle Bin', does(async () => { const t = S.tab; if (await box(`Put ${last(t.path)} in the Recycle Bin?`, [], 'Yes')) { await ask('remove', S.project, t.path); drop(t); await after(); } })], ['Show what changed in this file', () => diff(S.tab.path)], ['Find in this file', () => P.openSearchPanel(S.tab.view)]] : []),
+  ['Save', () => save(S.tab)], ['New file', newFile], ...(S.tab?.kind === 'file' ? [['Rename this file', does(async () => { const t = S.tab, v = await box('New name', [['Name', t.path]], 'Rename'); if (v?.[0].trim() && v[0] !== t.path) { if (t.dirty) { await save(t); if (t.dirty) return; } await ask('rename', S.project, t.path, v[0].trim()); drop(t); await after(); open(v[0].trim()); } })], ['Put this file in the Recycle Bin', does(async () => { const t = S.tab; if (await box(`Put ${last(t.path)} in the Recycle Bin?`, [], 'Yes')) { await ask('remove', S.project, t.path); drop(t); await after(); } })], ['Show what changed in this file', () => diff(S.tab.path)], ['Find in this file', () => P.openSearchPanel(S.tab.view)]] : []),
   ['Terminal', () => low('terminal')], ['Problems', () => low('problems')], ...Object.keys(NAMES).map(k => [NAMES[k], () => { S.side = k; side(); if (k === 'github') hub(); }]), ...(S.git.git ? [['Switch branch', () => setTimeout(branches)], ['Push', push]] : []),
   ...S.projects.filter(p => p.id !== S.project).map(p => [`Project: ${p.name}`, () => choose(p.id)]), ...S.files.map(f => [f, () => open(f)])]);
 

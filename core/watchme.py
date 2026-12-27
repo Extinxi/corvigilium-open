@@ -12,7 +12,6 @@ from . import private, screen
 MOST, LIMIT = 60, 600   # steps, seconds
 BEGIN = re.compile(r"(?:(?:can you |please |now )*)(?:watch (?:me|how i)(?: (?:do|make))?|learn (?:from me|by watching(?: me)?|this from me)|let me show you|i(?:'ll| will) show you)(?: (?:do|how (?:to|i)))?(?:[,:]? (?P<x>.+))?", re.I)
 ENDS = re.compile(r"(?:(?:ok|okay|and|so|now)[, ]+)*(?:(?:i'm |i am |that's |that is |all )?(?:done|finished|it|all of it|how (?:i|you) do it)|stop watching|end)(?:[, ]+(?:corvus|now|thanks|thank you))*", re.I)
-SHORTCUTS = {ord(c): c.lower() for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
 
 
 class Lesson:

@@ -131,6 +131,19 @@ class GitTest(CodeWorld):
         self.assertEqual(code._plain("hint: x\nfatal: could not read https://name:token@example.com/x.git now"), "could not read the address now")
 
 
+class CompareTest(CodeWorld):
+    def test_a_new_file_isnt_compared_with_nothing(self):
+        """"Take it all back" once made such a file empty."""
+        self.put("a.py", "one\n2\n")
+        self.put("fresh.txt", "n")
+        self.assertFalse(code.changes(P, "a.py")["new"])
+        self.assertTrue(code.changes(P, "fresh.txt")["new"])
+        with mock.patch.object(code, "has_git", lambda p: False):
+            for f in (lambda: code.changes(P, "a.py"), lambda: code.github(P), lambda: code.open_new(P, "issue", "t", "x")):
+                with self.assertRaises(ValueError):
+                    f()
+
+
 class AgentFlowTest(CodeWorld):
     def test_a_plan_sees_the_right_part_of_a_long_file(self):
         (code.root(P) / "long.py").write_text("\n".join(f"value_{n} = {n}" for n in range(3000)) + "\nZEPPELIN = 14\n", encoding="utf-8")

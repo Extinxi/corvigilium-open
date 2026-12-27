@@ -279,8 +279,11 @@ def before(project: str, path: str, at: str = "HEAD") -> str:
 def changes(project: str, path: str) -> dict:
     """A file as it was in the last commit and as it is now. `mark` is None when the file is gone."""
     there = place(project, path)
+    if not has_git(project):
+        raise ValueError("This project has no Git history of its own, so there is nothing to compare with")
     now = read(project, path) if there.is_file() else {"text": "", "mark": None}
-    return {"path": path, "before": before(project, path), "now": now["text"], "mark": now["mark"]}
+    known = bool(git(project, "--literal-pathspecs", "ls-tree", "--name-only", "HEAD", "--", path, ok=(0, 128)).strip())
+    return {"path": path, "before": before(project, path), "now": now["text"], "mark": now["mark"], "new": not known}
 
 
 def commit(project: str, message: str, names: list[str]) -> str:
@@ -381,6 +384,8 @@ def gh(words: list[str], at: Path, timeout: float = 40) -> str:
 def github(project: str) -> dict:
     """The repository, its open issues and pull requests."""
     at = root(project)
+    if not has_git(project):  # gh would take the repository of a folder further out
+        raise ValueError("This project has no repository of its own")
     repo = json.loads(gh(["repo", "view", "--json", "nameWithOwner,visibility,hasIssuesEnabled"], at))
     issues = json.loads(gh(["issue", "list", "--json", "number,title,state", "--limit", "30"], at)) if repo["hasIssuesEnabled"] else []
     pulls = json.loads(gh(["pr", "list", "--json", "number,title,headRefName", "--limit", "30"], at))
@@ -409,6 +414,8 @@ def open_new(project: str, kind: str, title: str, text: str) -> str:
     """A new issue, or a pull request for the branch that is open. The page has asked for a yes first."""
     if kind not in ("issue", "pr") or not title.strip():
         raise ValueError("Give it a title")
+    if not has_git(project):
+        raise ValueError("This project has no repository of its own")
     return gh([kind, "create", "--title", title.strip(), "--body", text], root(project), 60).strip().splitlines()[-1]
 
 

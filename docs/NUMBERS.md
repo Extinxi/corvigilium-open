@@ -15,6 +15,7 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | Questions answered from private notes (`gemma4:12b`) | 12 of 12, after the first try had 9 of 12 |
 | Contradictions, 16 made-up pairs | 4 of 6 found, and no false alarm in 10 that fit together |
 | Goals, research, two voices and web tasks | 8 of 8 (2 of 8 in the first run) |
+| One agent or a group, 18 requests | 18 right (15 before the rules). All 9 easy ones stayed with one |
 | Three agents share one task | All parts right, 116 s with every check |
 | Tasks in the code window | 4 of 4 (2 of 4 before it read the files first) |
 | Taking over mouse and keyboard, hidden desktop | 16 of 20, middle 14 s |
@@ -22,7 +23,7 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | Stop while a model hangs | 20 of 20, within half a second |
 
 ## Weak
-- **Taking over**: sliders, a calculator's small buttons, and anything where the graphics memory is full, because two models then take turns.
+- **Taking over**: a calculator that draws its own small buttons, sliders that show no number (one that shows its number is slow, about 100 s, but was right 2 of 2 times), and anything where the graphics memory is full, because two models then take turns.
 - **Long, hard thinking and large changes in code.** A local 9B model is clearly weaker than a large one here.
 - **Your own notes are not the author's notes.** Expect the search to find less at first when notes are short or have vague titles.
 
@@ -41,4 +42,5 @@ Set `CORVIGILIUM_DATA` to a temporary folder first.
 | `python -m tools.try_pictures qwen3.5:9b` | Questions about pictures |
 | `python -m tools.try_long qwen3.5:9b` | Goals, research, two voices, web tasks |
 | `python -m tools.try_split qwen3.5:9b` | One agent against several helpers |
+| `python -m tools.try_groups qwen3.5:9b` | Whether the right work gets a group |
 | `python -m tools.try_sayings` | Thousands of ways to say the same orders, without a model |

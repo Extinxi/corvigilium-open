@@ -4,7 +4,7 @@ const PEOPLE = { builder: ['#b98a68', 'tool'], analyst: ['#a8747f', 'chart'], li
 // The symbols, names and groups come from VAULTS/vaults.json, the one place for them. Nothing here has its own copy.
 let SYMBOLS = {};
 const signOf = (s, or = 'grid') => /corvigilium-eye/.test(s ?? '') ? 'eye' : SYMBOLS[s] ? s : or;
-const HUB = { buildings: [], groups: [], homes: [], agents: [] };
+const HUB = { buildings: [], groups: [], homes: [], agents: [], crews: [] };
 
 function fillHub(begin, agents) {
   SYMBOLS = begin.symbols;
@@ -12,11 +12,10 @@ function fillHub(begin, agents) {
   HUB.groups = begin.groups.map(g => ({ id: g.id, name: g.name, b: g.building === 'corvus' ? 'hub' : g.building, parent: g.parent ?? null, icon: signOf(g.symbol) }));
   HUB.homes = [
     { id: 'calendar', name: 'Calendar', b: 'hub', icon: 'date' },
-    { id: 'mail', name: 'Mail room', b: 'hub', icon: 'mail' },
     { id: 'beds', name: 'Agents', b: 'hub', icon: 'hand' }];
   begin.homes.forEach(h => HUB.homes.push(homeOf(h)));
   HUB.homes = HUB.homes.filter(h => building(h.b));
-  HUB.agents = agents.agents.filter(a => a.id !== 'corvus').map(a => ({ id: a.id, name: a.id[0].toUpperCase() + a.id.slice(1), what: a.what, at: null, color: PEOPLE[a.id]?.[0] ?? '#8a8d96', icon: PEOPLE[a.id]?.[1] ?? 'hand' }));
+  HUB.crews = agents.groups; HUB.agents = agents.agents.filter(a => a.id !== 'corvus').map(a => ({ id: a.id, name: a.id[0].toUpperCase() + a.id.slice(1), what: a.what, group: a.group, at: null, color: PEOPLE[a.id]?.[0] ?? '#8a8d96', icon: PEOPLE[a.id]?.[1] ?? 'hand' }));
 }
 // p-0001 is Corvus itself, and the page knows that one as "corvus".
 const homeId = project => project === 'p-0001' ? 'corvus' : project;
