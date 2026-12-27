@@ -40,6 +40,17 @@ class GroupsTest(RouteWorld):
                     "Fix the door in Bird House and write the readme for Paint Tool and test Bird House"):
             self.assertEqual(split(one), [], one)
 
+    def test_work_in_other_words(self):
+        """From 24 requests written by somebody who hadn't seen the rules."""
+        split = lambda t: groups.divide(t, self.corvus._named)
+        for t in ("Bird House needs a high score list and Paint Tool needs a fill bucket, get both of those going",
+                  "can you clean up the code in Paint Tool and meanwhile someone else writes a guide for Bird House"):
+            self.assertEqual(len(split(t)), 2, t)
+        for t in ("Paint Tool needs a fill bucket", "in Paint Tool make the eraser bigger", "Bird House should have a shop"):
+            self.assertTrue(groups.in_code(t), t)
+        for t in ("add a note about Bird House", "make a reminder for Paint Tool on friday", "which one sounds more fun, Bird House or Paint Tool", "add a task to Red Boat", "change the deadline of Bird House"):
+            self.assertFalse(groups.in_code(t), t)
+
     def test_one_yes_for_both_parts(self):
         r = self.corvus.hear("Fix the door in Bird House, and at the same time write the readme for Paint Tool")
         self.assertIn("Shall 2 agents share this", r.text)

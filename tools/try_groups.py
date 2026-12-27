@@ -1,6 +1,6 @@
 """Does Corvus use one agent for easy things and a group only where it pays? What is chosen is measured, with a real model on a pretend PC.
 
-    set CORVIGILIUM_DATA to a temporary folder, then: python -m tools.try_groups qwen3.5:9b [--part 1/2]
+    set CORVIGILIUM_DATA to a temporary folder, then: python -m tools.try_groups qwen3.5:9b [--fresh] [--part 1/2]
 The groups themselves don't run here: the call that would start one is written down and ends the request.
 """
 import os
@@ -70,7 +70,11 @@ def one(text, model):
 def main():
     words = sys.argv[1:]
     part, of = map(int, words[words.index("--part") + 1].split("/")) if "--part" in words else (1, 1)
-    right, asked = 0, ASKS[part - 1::of]
+    if "--fresh" in words:  # written by somebody who hadn't seen the rules
+        from tools.free.fresh_groups import ASKS as those
+    else:
+        those = ASKS
+    right, asked = 0, those[part - 1::of]
     for text, fits in asked:
         got, took, said = one(text, words[0])
         right += got == fits

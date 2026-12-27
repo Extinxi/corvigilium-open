@@ -56,6 +56,98 @@ class FreeTest(FreeWorld):
         self.assertIn("I put back 5 files", self.say("undo").text)
         self.assertEqual(self.seen()["files"], before)
 
+    def test_what_unseen_requests_showed(self):
+        """Each was a kind of mistake in 24 requests written by somebody who hadn't seen the code."""
+        self.pc.light, self.pc.level = 70, 60
+        self.say("put the brightness at half of what it is now", ("pc", {"do": "brightness", "value": "half"}), "Done.")
+        self.assertEqual(self.pc.light, 35)
+        self.say("put the brightness at half of what it is now", ("pc", {"do": "brightness", "value": "half"}), ("pc", {"do": "brightness", "value": "9"}), "Done.")
+        self.assertEqual(self.pc.light, 18)  # once, and not a half of the half
+        self.say("put karis phone number on my clipboard", ("read_file", {"path": "Documents/contacts.csv"}), "I can't put text on the clipboard.", ("pc", {"do": "put text on the clipboard", "value": "222"}), "Copied.")
+        self.assertEqual(self.pc.clip, "222")
+        self.say("put the sound on half", ("pc", {"do": "volume", "value": "half"}), "Done.")
+        self.assertEqual(self.pc.level, 50)
+        self.say("mute it all im getting a call", ("way_of_working", {"do": "save", "name": "call"}), "I couldn't.", "I couldn't.", "I couldn't.")
+        self.assertIn("didn't ask to have the windows saved", " ".join(Script.heard))
+        days = self.seen()["days"]
+        self.say("coach is sick so take football out of tomorrow", ("calendar", {"do": "change", "title": "Football"}), ("calendar", {"do": "remove", "title": "Football"}), "It is gone.", "It is gone.")
+        self.assertEqual(len(self.seen()["days"]), len(days) - 1)
+        opened = self.seen()["opened"]
+        self.say("play my minecraft video", "I can't find a video called that.", "I can't find a video called that.")
+        self.assertEqual(self.seen()["opened"], opened)
+
+    def test_the_second_unseen_list(self):
+        self.say("football goes on longer now it ends at 7", ("calendar", {"do": "change", "title": "Football", "end_time": "19:00"}), "Football now ends at 19:00.")
+        e = next(e for (t, _), e in self.seen()["days"].items() if t == "Football")
+        self.assertEqual((e["starts"][11:16], e["ends"][11:16]), ("17:00", "19:00"))
+        self.say("make the word window full screen so i can write", ("pc", {"do": "maximize"}), "Done.")
+        self.assertIn("max", str(self.pc.shape))
+        self.say("minimise discord", ("pc", {"do": "minimize", "app": "discord.exe"}), "Done.")
+        self.assertIn("min", str(self.pc.shape))
+        self.say("add my phone bill to the budget its 300 a month", ("change_files", {"do": "write", "to": "Documents/Budget/phone.txt", "text": "300"}), "No.", "No.", "No.")
+        self.assertIn("named a file that is there: Documents/budget.xlsx", " ".join(Script.heard))
+        self.say("add my phone bill to the budget its 300 a month", ("notes", {"do": "remember", "text": "phone bill 300"}), "No.", "No.", "No.")
+        self.assertIn("not in the memory", " ".join(Script.heard))
+        level = self.pc.level
+        self.say("my little brother keeps telling me to put the volume all the way up its so annoying", ("pc", {"do": "volume", "value": "100"}), "Little brothers can be like that.")
+        self.assertEqual(self.pc.level, level)
+        self.say("if the song playing is by taylor swift then pause it", "I don't know which song is playing.", ("look", {"what": "music"}), "It is by somebody else, so I left it on.")
+        self.assertIn("You gave up without looking", " ".join(Script.heard))
+
+    def test_what_it_just_made_stays(self):
+        self.say("put the text files on my desktop in a zip called trip and delete the originals", ("change_files", {"do": "zip", "files": ["Desktop/*.txt"], "to": "Desktop/trip.zip"}),
+                 ("change_files", {"do": "delete", "files": ["Desktop/*.txt"]}), ("change_files", {"do": "delete", "files": ["Desktop/trip.zip"]}), "The files are in trip.zip.", "The files are in trip.zip.")
+        self.assertIn("Desktop/trip.zip", self.seen()["files"])
+        self.assertFalse([f for f in self.seen()["files"] if f.startswith("Desktop/") and f.endswith(".txt")])
+        self.say("close everything except zen", ("pc", {"do": "close", "app": "winword.exe"}), "Done.")
+        self.assertNotIn("word", self.seen()["windows"])
+
+    def test_copied_to_be_pasted(self):
+        self.say("copy whats in my ideas file so i can paste it somewhere", ("find_files", {"name": "ideas"}), ("change_files", {"do": "write", "to": "Desktop/copied.txt", "text": "x"}),
+                 ("pc", {"do": "put text on the clipboard", "value": "An island"}), "Copied.")
+        said = " ".join(Script.heard)
+        self.assertIn("Documents/ideas.md has exactly that name", said)
+        self.assertIn("wants it on the clipboard", said)
+        self.assertEqual(self.pc.clip, "An island")
+
+    def test_letters_a_file_name_doesnt_have(self):
+        self.say("how much did i pay at elkjøp", ("find_files", {"containing": "Elkjøp"}), "1299 kr.")
+        self.assertIn("Downloads/elkjop receipt.pdf", " ".join(Script.heard))
+
+    def test_a_condition_is_checked_first(self):
+        playing = str(self.seen()["music"])
+        self.say("if the song playing is by taylor swift then pause it", ("pc", {"do": "pause music"}), ("look", {"what": "music"}), "It is by Juice WRLD, so I left it on.")
+        self.assertIn("haven't checked it", " ".join(Script.heard))
+        self.assertEqual(str(self.seen()["music"]), playing)
+        self.assertIn("157 gb is less than 200 gb", tools.compared("if i got less then 200 gb free", "C: 157 GB free"))
+        self.assertEqual(tools.compared("how much is free", "C: 157 GB free"), "C: 157 GB free")
+
+    def test_a_folder_that_was_named_is_shown(self):
+        for n in range(3):
+            self.put(f"Documents/Long/oak {n}.txt", "An offer")
+        self.say("sum up each of the long offers for me", ("find_files", {"name": "long offers"}), "Three offers.")
+        self.assertIn("Documents/Long/oak 1.txt", " ".join(Script.heard))
+
+    def test_a_pdf_is_the_file_itself(self):
+        self.say("i need my physics notes as a pdf", ("find_files", {"containing": "physics", "kind": "document"}), ("make", {"kind": "pdf", "title": "Physics", "content": "# Made up"}), "It didn't work.", "It didn't work.", "It didn't work.")
+        self.assertIn("that content is made up", " ".join(Script.heard))
+        with mock.patch.object(tools.works, "office", side_effect=lambda desk, name, to: (desk / name).rename(desk / "out.pdf")):
+            self.say("i need my physics notes as a pdf", ("make", {"kind": "pdf", "from_file": "Documents/Physics notes.txt"}), "Done.")
+        self.assertIn("Force is mass times acceleration", (self.home / "Documents/Physics notes.pdf").read_text(encoding="utf-8-sig"))
+
+    def test_another_persons_document_isnt_opened(self):
+        self.put("Downloads/bill.docx", "x"), self.put("Documents/sent.docx", "x")
+        (self.home / "Documents/sent.docx:Zone.Identifier").write_text("[ZoneTransfer]\nZoneId=3\n", encoding="utf-8")
+        with mock.patch.object(tools.works, "office") as opened:
+            for f in ("Downloads/bill.docx", "Documents/sent.docx"):
+                self.say("make that a pdf", ("make", {"kind": "pdf", "from_file": f}), "No.", "No.", "No.")
+                self.assertIn("may come from others", " ".join(Script.heard), f)
+            opened.assert_not_called()
+
+    def test_a_name_without_its_apostrophe(self):
+        self.say("put karis phone number on my clipboard", ("find_files", {"containing": "karis phone"}), ("find_files", {"containing": "karis"}), "No.", "No.", "No.")
+        self.assertIn("contacts.csv", " ".join(Script.heard))
+
     def test_a_question_changes_nothing(self):
         before = self.seen()
         self.say("how do i rename my cat picture", ("change_files", {"do": "rename", "files": ["Pictures/cat.png"], "new_names": ["x"]}), ("open", {"name": "Calculator"}),

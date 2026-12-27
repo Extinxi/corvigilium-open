@@ -50,7 +50,7 @@ def office(folder: Path, name: str, to: str) -> Path:
     return made
 
 
-def build(kind: str, title: str, text: str, folder: Path, box, *, school: bool) -> tuple[bytes, list[bytes], str]:
+def build(kind: str, title: str, text: str, folder: Path, box, *, school: bool, pdf: bool = False) -> tuple[bytes, list[bytes], str]:
     """(the file, a picture of each page, what the check found). `box(words)` runs the script in the closed box and gives (text, changed files)."""
     ending = KINDS[kind]
     norwegian = len(NORSK.findall(text)) > max(6, len(text.split()) // 12)
@@ -81,7 +81,7 @@ def build(kind: str, title: str, text: str, folder: Path, box, *, school: bool) 
     pages = int(re.search(r"PAGES (\d+)", said)[1])
     empty = json.loads(re.search(r"EMPTY (\[.*?\])", said)[1])
     found = f"opened to check it: {pages} {'slide' if kind == 'powerpoint' else 'page'}{'s' * (pages != 1)}" + (f", and number {', '.join(map(str, empty))} has no text" if empty else "")
-    return (folder / f"made{ending}").read_bytes(), [p.read_bytes() for p in sorted(folder.glob("page[0-9][0-9].png"))], found
+    return (folder / ("made.pdf" if pdf else f"made{ending}")).read_bytes(), [p.read_bytes() for p in sorted(folder.glob("page[0-9][0-9].png"))], found
 
 
 def page(content: str) -> str:

@@ -39,7 +39,7 @@ FIXED = (
     ("order", re.compile(rf"(?:ask|let|have|tell|get|order) the (?P<x>{'|'.join(orders.WHO)}) (?:to )?(?P<y>.+)", re.I | re.S)),
     ("keep", re.compile(r"(?:save|keep|store) (?P<x>(?:this|that) (?:link|page|website|article|address|text|answer)|(?:the |my )?(?:marked|selected|highlighted) text|what(?:'s| is) on (?:the|my) screen|this)(?: for (?:me|later))?(?: in (?:my |the )?(?:inbox|notes|memory))?", re.I)),
     ("remember", re.compile(r"(?:privately remember|remember privately|remember)(?: (?:that)(?! (?:link|page|site|website|article|answer|picture|image|screen|text)?$))?[:,]? (?!to\b|when\b|what\b(?!(?:'s| is) on (?:the|my) screen)|how\b)(?P<x>.+)", re.I | re.S)),
-    ("write", re.compile(r"(?:write (?:this )?down|note|make a note)(?: that)?[:,]? (?!(?:in|to|into) (?:my|the) inbox\b|what\b|which\b|how\b|who\b|when\b|where\b)(?P<x>.+)", re.I | re.S)),
+    ("write", re.compile(r"(?:write (?:this )?down|note|make a note)(?: that)?[:,]? (?!(?:in|to|into) (?:my|the) inbox\b|w(?:h|)at\b|wh?ich\b|how\b|who\b|when\b|where\b)(?P<x>.+)", re.I | re.S)),
 )
 PUT = re.compile(r"(?:please )?(?:(?:add|put|write|enter|set up|schedule) (?P<x>.+?)(?: (?:in|into|to|on) (?:my |the )?calendar)(?P<more>.*)"
                  r"|(?:remind me)(?: (?:to|about|that))?(?P<remind> .+)"
@@ -771,6 +771,8 @@ class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Sta
             m = cards.Match("zen", "search_site", {"site": there[0], "text": there[1]}) if there else cards.Match("zen", "play_video", {"video": play}) if play else None
             if m and self.certain(m, text):
                 match, several = m, []
+            elif match and match.command == "play_playlist" and re.search(r"\b(?:video|movie|film|clip|game)\b", order, re.I):
+                match, several = None, []  # "play my holiday video" isn't about the music app
             elif "youtube" in names.sites_in(text) and any(x.app == "liner" for x in several):
                 match, several = None, []  # "go on YouTube and play the first video" isn't about the music app
             elif match and match.command == "search" and len(several) < 2 and not re.search(r"\b(?:google|web|internet|online|browser|zen|duckduckgo)\b", order, re.I):

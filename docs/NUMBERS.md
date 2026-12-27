@@ -5,6 +5,8 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | What | Result |
 | --- | --- |
 | Requests in free words | 38 of 40, nothing unasked, nothing falsely called done |
+| **24 new requests, written by somebody who hadn't seen the code** | **16 of 24 the first time.** 22 after the kinds of mistakes were put right |
+| **24 more, written after that** | **15 of 24 the first time.** 23 after |
 | Everyday jobs, each in three wordings | 32 of 33 |
 | Questions about the window in front, ten programs | 19 of 20 (14 in the first run) |
 | Questions about added pictures | 15 of 15 |
@@ -16,11 +18,14 @@ On one ordinary gaming PC: a graphics card with 12 GB, 31 GB RAM, Windows 11. Al
 | Contradictions, 16 made-up pairs | 4 of 6 found, and no false alarm in 10 that fit together |
 | Goals, research, two voices and web tasks | 8 of 8 (2 of 8 in the first run) |
 | One agent or a group, 18 requests | 18 right (15 before the rules). All 9 easy ones stayed with one |
+| **The same with 24 new requests from somebody who hadn't seen the rules** | **19 of 24 the first time.** 23 after |
 | Three agents share one task | All parts right, 116 s with every check |
 | Tasks in the code window | 4 of 4 (2 of 4 before it read the files first) |
 | Taking over mouse and keyboard, hidden desktop | 16 of 20, middle 14 s |
 | The same with the real mouse | 17 of 20, middle 16 s |
 | Stop while a model hangs | 20 of 20, within half a second |
+
+The bold lines say most. On wordings nobody had prepared for, about two of three requests in free words come out right the first time. The others mostly end in a wrong answer or a question. Expect that number, and not the high ones, on your first day.
 
 ## Weak
 - **Taking over**: a calculator that draws its own small buttons, sliders that show no number (one that shows its number is slow, about 100 s, but was right 2 of 2 times), and anything where the graphics memory is full, because two models then take turns.
@@ -37,10 +42,10 @@ Set `CORVIGILIUM_DATA` to a temporary folder first.
 
 | Program | Measures |
 | --- | --- |
-| `python -m tools.try_free qwen3.5:9b` | Requests in free words. `--daily` for the everyday jobs |
+| `python -m tools.try_free qwen3.5:9b` | Requests in free words. `--daily` for the everyday jobs, `--fresh` and `--fresh2` for the new wordings |
 | `python -m tools.try_screen qwen3.5:9b` | Questions about the window in front |
 | `python -m tools.try_pictures qwen3.5:9b` | Questions about pictures |
 | `python -m tools.try_long qwen3.5:9b` | Goals, research, two voices, web tasks |
 | `python -m tools.try_split qwen3.5:9b` | One agent against several helpers |
-| `python -m tools.try_groups qwen3.5:9b` | Whether the right work gets a group |
+| `python -m tools.try_groups qwen3.5:9b` | Whether the right work gets a group. `--fresh` for the new wordings |
 | `python -m tools.try_sayings` | Thousands of ways to say the same orders, without a model |

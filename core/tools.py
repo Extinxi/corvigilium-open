@@ -41,7 +41,7 @@ PC = {"volume": ("pc", "volume_set", "level"), "volume up": ("pc", "volume_up"),
       "pause music": ("liner", "pause"), "resume music": ("liner", "resume"), "next song": ("liner", "next"), "previous song": ("liner", "previous"), "play": ("liner", "play_playlist", "name"),
       "like song": ("liner", "like"), "unlike song": ("liner", "unlike"), "add song to playlist": ("liner", "add_to_playlist", "playlist"), "remove song from playlist": ("liner", "remove_from_playlist", "playlist"),
       "pause video": ("pc", "video_pause"), "play video": ("pc", "video_play"), "timer": ("pc", "timer", "time_"), "stop timer": ("pc", "timer_stop"), "screenshot": ("pc", "screenshot"),
-      "copy text": ("pc", "copy"), "minimize": ("pc", "minimize", None, "app"), "maximize": ("pc", "maximize", None, "app"), "restore": ("pc", "restore", None, "app"),
+      "put text on the clipboard": ("pc", "copy"), "minimize": ("pc", "minimize", None, "app"), "maximize": ("pc", "maximize", None, "app"), "restore": ("pc", "restore", None, "app"),
       "left half": ("pc", "left", None, "app"), "right half": ("pc", "right", None, "app"), "other screen": ("pc", "other_screen", None, "app"), "show desktop": ("pc", "show_desktop"),
       "close": ("any", "close", None, "app"),
       "back in the browser": ("pc", "page_back"), "forward in the browser": ("pc", "page_forward"), "reload page": ("pc", "refresh"), "scroll down": ("pc", "scroll_down"), "scroll up": ("pc", "scroll_up"), "close tab": ("pc", "close_tab"), "reopen tab": ("pc", "reopen_tab"),
@@ -49,9 +49,17 @@ PC = {"volume": ("pc", "volume_set", "level"), "volume up": ("pc", "volume_up"),
 # Other words for the same thing, because a small model often writes its own
 ALSO = {"search": ("show", "search"), "find": ("show", "search"), "list": ("show",), "get": ("show", "read"), "view": ("show", "read"), "look": ("show",), "move": ("change",), "reschedule": ("change",), "rename": ("change",),
         "edit": ("change", "replace text"), "update": ("change", "replace text"), "delete": ("remove",), "cancel": ("remove",), "remove": ("delete",), "create": ("write", "add"), "new": ("write", "add"), "make": ("write", "add"),
-        "add": ("add lines", "write in inbox"), "append": ("add lines",), "replace": ("replace text",), "write": ("write in inbox",), "save": ("write", "write in inbox"), "connect": ("vpn on",), "disconnect": ("vpn off",)}
+        "add": ("add lines", "write in inbox"), "append": ("add lines",), "replace": ("replace text",), "write": ("write in inbox",), "save": ("write", "write in inbox"), "copy text": ("put text on the clipboard",), "copy": ("put text on the clipboard",), "clipboard": ("put text on the clipboard",), "connect": ("vpn on",), "disconnect": ("vpn off",)}
+# Counted from how it is now. "Half volume" is 50, "half as loud" isn't.
+PARTS = ((re.compile(r"\bhalf (?:of )?(?:what|as|the (?:volume|brightness|light) (?:it|that)|its|it is)\b|\bhalve\b|\b(?:in|by) half\b|\bhalf (?:of )?(?:how|where)\b", re.I), .5),
+         (re.compile(r"\b(?:twice|two times) (?:as|what|the)\b|\bdoubl(?:e|ing) (?:the|my|what)\b", re.I), 2))
+OWN_FILE = re.compile(r"\b(?:my|the|this|that) (?:[\w'-]+ ){0,4}?(?:notes?|essay|file|document|list|report|letter|text|sheet|homework|budget|contacts?|recipe|script|story)\b", re.I)  # something that is there already
 # Deleting needs a word for it from the owner. A model once put a zip in the Recycle Bin after unpacking it, unasked.
 DELETES = re.compile(r"\b(?:delet\w*|remov\w*|clean\w*|clear\w*|get rid|throw|trash|bin|empty|free up|duplicates?|doubles?|twice|copies|one of each|tidy|replac\w*|erase|wipe|drop|toss|discard|instead of|slett\w*|fjern\w*|kast\w*|rydd\w*)\b", re.I)
+MY_VIDEO = re.compile(r"\bmy (?:[\w'-]+ ){0,4}?(?:video|movie|film|clip|recording)s?\b", re.I)
+site_said = lambda text: re.search(r"\b(?:youtube|online|web|internet|netflix|twitch|tiktok)\b", text, re.I)
+IF = re.compile(r"^\W*(?:if|when|in case)\b(?! (?:you|u) (?:can|could|want|don't mind|have time)\b)|\b(?:only|but|then|and) if\b|\bunless\b", re.I)
+LIMIT = re.compile(r"\b(?:less|fewer|more|under|over|below|above|at least|at most|bigger|smaller|larger|before|after)(?: th[ae]n)? (?P<n>\d+(?:[.,]\d+)?) ?(?P<unit>gb|mb|kb|tb|%|percent|hours?|minutes?|files?|windows?)", re.I)
 NO_FILE = re.compile(r"(?:please |can you |could you |will you )*(?:print|order|buy|call|phone|e-?mail|text|post|send)\b(?!.*\b(?:save|write|file|folder|copy|draft)\b)", re.I)
 GATHERS = re.compile(r"\b(?:mov(?:e|ing)|put(?:ting)?|fil(?:e|ing) (?!called|named)(?:the|my|all|these|those|every)|sort(?:ing)?|collect(?:ing)?|gather(?:ing)?|tidy(?:ing)?|organi[sz](?:e|ing))\b", re.I)
 MAKES = re.compile(r"\b(?:writ|mak|creat|draft|build|generat|convert|summar|compar|list|notes?\b|not(?:e|ing) down|add|fill|design|draw|export|zip|merg|combin|translat|sav|copy|copi|edit|chang|updat|turn|extract|shrink|resiz|text|table|overview|index|log)\w*", re.I)
@@ -125,6 +133,14 @@ class Own(Hands):
         return path.relative_to(main).as_posix() if path.is_relative_to(main) else str(path)
 
 
+def _from_outside(f: Path) -> bool:
+    """Windows marks what came from the internet or an e-mail."""
+    try:
+        return bool(re.search(r"ZoneId=[34]", Path(f"{f}:Zone.Identifier").read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return False
+
+
 def everything(under: Path | None = None, seconds: float = 12):
     """Files in the owner's own folders, or below one folder. Doesn't follow links, and never gives one that the guard has closed."""
     end, seen = time.monotonic() + seconds, 0
@@ -188,9 +204,13 @@ class Toolbox:
                 if k in given and isinstance(about, dict) and "enum" in about and given[k] not in about["enum"]:
                     given[k] = next((x for x in ALSO.get(str(given[k]).casefold().replace("_", " "), ()) if x in about["enum"]), given[k])
                 if k in given and isinstance(about, dict) and "enum" in about and given[k] not in about["enum"]:
-                    raise ValueError(f"{k} must be one of: {', '.join(about['enum'])}")
+                    other = next((t for t in self.all if t != name and t == str(given[k]).casefold().rstrip("s").replace(" ", "_")), "")
+                    raise ValueError(f"{k} must be one of: {', '.join(about['enum'])}" + (f". For that there is a tool of its own: {other}" if other else ""))
                 if k in given and isinstance(about, dict) and about.get("type") == "array" and isinstance(given[k], str):
                     given[k] = _list(given[k])
+            if name in ("pc", "change_files", "calendar", "notes") and given.get("do") not in ("show", "search", "read") and IF.search(self.text) and "if" not in self.compared and not any(ok and n in ("look", "find_files", "read_file", "read_web", "run_script", "helpers") or ok and g.get("do") in ("show", "search", "read") for n, g, ok, _ in self.calls):
+                self.compared.add("if")  # once: maybe it knew already, from the calendar it was given
+                raise ValueError("There is a condition in the request, and you haven't checked it. Look first (look shows music, windows, disk space and more, find_files finds files, calendar shows days). Do it only if the condition is true")
             result = tool.run(**{k: v for k, v in given.items() if k in tool.fields})
         except Wait as w:
             self.final, result = w.reply, "The owner has to answer first. Say nothing more."
@@ -336,6 +356,8 @@ class Toolbox:
             if not r:
                 raise ValueError(f"There is no project called {name}. {self.c._own_projects(None).text}")
         else:
+            if do == "save" and not re.search(r"\b(?:sav(?:e|ing)|remember|store|keep|call(?:ed)? (?:it|this)|name (?:it|this)|set[- ]?up)\b", self.text, re.I):
+                raise PermissionError("The owner didn't ask to have the windows saved as a way of working. For sound, light and windows use pc")
             r = self.c.way({"start": "start", "save": "save", "put back": "back"}[do], name)
         if not r.ok:
             raise ValueError(r.text)
@@ -352,6 +374,36 @@ class Toolbox:
             raise ValueError(r.text)
         self._did(r.text)
         self._wait(r)
+
+    def _wider(self, name, folder, kind, containing, *more):
+        """"karis phone number": without the s when nothing has it. A person's name is often written like that."""
+        short = lambda t: " ".join(w[:-1] if len(w) > 3 and w.casefold().endswith("s") else w for w in re.sub(r"['’]s\b", "s", t).split())
+        found, self.instead = self._search(name, folder, kind, containing, *more), ""
+        plain = lambda t: t.translate(str.maketrans("øØåÅäÄöÖéÉ", "oOaAaAoOeE")).replace("æ", "ae").replace("Æ", "Ae")
+        if not found and (plain(name), plain(containing)) != (name, containing):  # files from shops are often called "elkjop"
+            found = self._search(plain(name), folder, kind, plain(containing), *more)
+            if found:
+                return found
+        if not found and (short(name), short(containing)) != (name, containing):
+            found = self._search(short(name), folder, kind, short(containing), *more)
+            words = [w for w in short(containing).split() if len(w) > 2]
+            for w in words if not found and len(words) > 1 else ():  # a file has "Kari" and a number, and not the words "kari phone number"
+                hits = self._search(name, folder, kind, w, *more)
+                if 0 < len(hits) <= 5:
+                    self.instead = f"Nothing has all those words together, so this is for “{w}”. Read it before you say it isn't there.\n"
+                    return hits
+            self.instead = f"Nothing has “{containing or name}”, so this is for “{short(containing or name)}”. That is most likely what the owner means, so go on with it.\n" if found else ""
+        return found
+
+    def _said_folders(self) -> list[str]:
+        """Folders with a name of their own that stand in the owner's sentence: "the long offers" can be the folder Long."""
+        words, found = set(re.findall(r"[^\W_]{3,}", self.text.casefold())), []
+        for root in dict.fromkeys(paths.personal().values()):
+            try:
+                found += [f for f in Path(root).iterdir() if f.is_dir() and set(re.findall(r"[^\W_]+", f.name.casefold())) <= words and not guard.never(f, "read")]
+            except OSError:
+                continue
+        return [self.hands._name(f) for f in found[:4]]
 
     def _search(self, name="", folder="", kind="", containing="", older_than_days=None, newer_than_days=None, order="newest"):
         if folder and re.fullmatch(r"[^\\/:]+", folder.strip()) and folder.strip().casefold() not in {n.casefold() for n in (*paths.personal(), "VAULTS", "PROJECTS")}:  # just its name
@@ -390,7 +442,9 @@ class Toolbox:
             return False
 
     def find_files(self, name="", folder="", kind="", containing="", older_than_days=None, newer_than_days=None, order="newest", how_many=40):
-        found = self._search(name, folder, kind, containing, older_than_days, newer_than_days, order)
+        found = self._wider(name, folder, kind, containing, older_than_days, newer_than_days, order)
+        if not found and (there := self._said_folders()):
+            found, self.instead = self._search("", there[0], "", "", older_than_days, newer_than_days, order), f"Nothing has that name. But the request names the folder {there[0]}, so this is what lies in it.\n"
         if not found:
             close = self._search(" ".join(name.split()[:1]), "", "")[:8] if name and len(name.split()) > 1 or folder and name else []
             return "Nothing was found" + (f". Closest by name: {'; '.join(self.hands._name(f) for f, _ in close)}" if close else ". Try one shorter word, or leave the folder out")
@@ -398,7 +452,10 @@ class Toolbox:
         lines = [f"{self.hands._name(f)} | {_size(s.st_size)} | changed {_at(s.st_mtime)}" for f, s in found[:most]]
         apart = groups.for_helpers(self.text, [(self.hands._name(f), s.st_size) for f, s in found[:crew.MOST]]) if self.by.startswith("ollama:") and len(found) <= crew.MOST else []
         self.shared_out = apart or self.shared_out
-        return f"{len(found)} files, {_size(sum(s.st_size for _, s in found))} in all, {order} first:\n" + "\n".join(lines) + (f"\n(and {len(found) - most} more)" if len(found) > most else "") + (f"\n({SHARE})" if apart else "")
+        exact = [f for f, _ in found if name and f.stem.casefold() == name.strip().casefold()]
+        if len(exact) == 1 and len(found) > 1:
+            self.instead += f"{self.hands._name(exact[0])} has exactly that name, so it is most likely the one.\n"
+        return self.instead + f"{len(found)} files, {_size(sum(s.st_size for _, s in found))} in all, {order} first:\n" + "\n".join(lines) + (f"\n(and {len(found) - most} more)" if len(found) > most else "") + (f"\n({SHARE})" if apart else "")
 
     def _words_of(self, path, limit):
         if path.suffix[1:].lower() in documents.PICTURES:
@@ -482,14 +539,28 @@ class Toolbox:
             raise PermissionError("The owner didn't ask to have anything deleted. Leave the file where it is and go on")
         if do == "write" and NO_FILE.match(self.text):
             raise PermissionError("That isn't done by making a file. Say in the answer that you can't do it, and what the owner can do")
+        if do in ("write", "copy") and re.search(r"\bcopy\b.*\b(?:so|and) (?:that )?i (?:can|could|want to|will) paste\b|\b(?:on|to|in|into) (?:my |the )?clipboard\b", self.text, re.I):
+            raise ValueError("The owner wants it on the clipboard, to paste it. Use pc with do=put text on the clipboard and the text in value")
+        if do == "write" and (there := self._named_file()):
+            raise ValueError(f"The owner named a file that is there: {there}. Put it in that one, and don't make a new one" + (". Change a sheet with run_script and openpyxl: load it, add a row with ws.append, save it under the same path" if there.endswith((".xlsx", ".ods")) else " (do=add lines)" if there.endswith((".txt", ".md", ".csv")) else ""))
         if do == "write" and self._only_gathers():
             raise PermissionError(MADE_UP)
+        if do == "delete" and (own := [f.name for f in there if any(d.startswith(("Made ", "Wrote ", "Saved ")) and self.hands._name(f) in d for d in self.done)]):
+            raise PermissionError(f"You made {', '.join(own)} just now, for this request, so it stays. Go on with the rest")
         if do == "delete" and DOUBLE.search(self.text):
             self._one_stays(there)
         work = getattr(self, "_do_" + do.replace(" ", "_"))
         if len(there) > MANY:
             self._plan(f"{do.capitalize()} {len(there)} files{f' to {to}' if to else ''}, such as {', '.join(f.name for f in there[:3])}?", lambda: work(there, to, new_names, text, old_text))
         return self._did(work(there, to, new_names, text, old_text))
+
+    def _named_file(self) -> str:
+        """"Add my phone bill to the budget" is about the budget that is there. Its path, when just one fits."""
+        m = re.search(r"\b(?:add|put|write|include)\b.{1,80}?\b(?:to|in|into|on) (?:my|the) ((?:[\w'-]+ ){0,2}?[\w'-]+)(?: (?:file|sheet|list|document))?(?=$|[.,;!]| (?:its|it's|it is|that|which|and|for|please|with)\b)", self.text, re.I)
+        if not m or m[1].casefold() in {n.casefold() for n in paths.personal()} | {"desktop", "folder", "calendar", "inbox", "end", "file", "pc", "computer"} or m[1].casefold().endswith("folder"):
+            return ""
+        found = self._search(m[1], "", "document")
+        return self.hands._name(found[0][0]) if len(found) == 1 else ""
 
     def _only_gathers(self) -> bool:
         """Working towards "until the folder has the signed contract", a model once wrote a contract itself."""
@@ -660,14 +731,24 @@ class Toolbox:
         if len(several) > 1 and len(more) > 1:
             return ". ".join(self.pc(do, value, x) for x in several)
         if len(more) > 1:
+            if not app and not value and (m := re.search(r"\b(?:the|my) ((?:[\w.+-]+ ){1,3}?)(?:windows?|app|program)\b", self.text, re.I)):
+                app = m[1].strip()  # "make the Word window full screen"
             if not app and not value:
-                raise ValueError("Say which program in the field app")
-            slots["app"] = app or value
+                pc = self.c.control.machine
+                raise ValueError("Say which program in the field app. Open now: " + "; ".join(pc.title(w)[:60] for w in pc.windows()[:12]))
+            name = re.sub(r"\.exe$", "", app or value, flags=re.I)
+            slots["app"] = {"winword": "Word", "powerpnt": "PowerPoint", "msedge": "Edge", "code": "Visual Studio Code", "robloxstudiobeta": "Roblox Studio"}.get(name.casefold(), name.split(" | ")[0])
+        if do in ("volume", "brightness") and (part := next((n for sign, n in PARTS if sign.search(self.text)), 0)):
+            if do in self.compared:
+                return f"That is done already, once is enough: the {do} was changed from how it was"  # half of a half is a quarter
+            self.compared.add(do)
+            now = self.c.control.machine.volume()[0] if do == "volume" else self.c.control.machine.brightness()
+            value = str(max(0, min(100, round(now * part)))) if now is not None else value  # "half of what it is now" isn't 50
         if more and more[0]:
             if value == "":
                 raise ValueError("Say how much or which one in the field value")
             slots[more[0]] = str(value)
-        if do == "copy text":
+        if do == "put text on the clipboard":
             self.c.control.machine.copy(str(value))
             return self._did("Copied it")
         said = self._card(card, command, slots)
@@ -697,6 +778,8 @@ class Toolbox:
         return self._did(r.text)
 
     def search_page(self, words, do="search", site=""):
+        if do == "play" and MY_VIDEO.search(self.text) and not site_said(self.text) and not any(n == "open" and ok for n, _, ok, _ in self.calls):
+            raise ValueError("The owner said “my”, so it is a file on the PC, and not on the web. Look with find_files and kind=video. If it isn't there, say so, and that they can ask for it on YouTube")
         """The search page of a site, or a video, in the owner's own browser. Only the words of the search are sent."""
         if self.question or plain.only_told(self.text):
             raise PermissionError("The owner asked for no page, so nothing is opened. Answer in words")
@@ -752,13 +835,19 @@ class Toolbox:
         if to_day or time:
             clock = "T" + _clock(time) if time else base["starts"][10:16]
             new["starts"] = f"{date.fromisoformat(to_day) if to_day else base['starts'][:10]}{clock}"
+        if end_time and len(base["starts"]) > 10:
+            new["ends"] = f"{new.get('starts', base['starts'])[:10]}T{_clock(end_time)}"
+            if new["ends"] <= new.get("starts", base["starts"]):
+                raise ValueError("The end is before the start. Give time and end_time on the 24 hour clock")
         if remind_minutes is not None:
             new["remind_minutes"] = int(remind_minutes)
         if not new:
-            raise ValueError("Say what changes: new_title, to_day, time or remind_minutes")
+            raise ValueError("Say what changes: new_title, to_day, time, end_time or remind_minutes")
+        if all(base[k] == v for k, v in new.items()):
+            raise ValueError(f"That changes nothing: {e['title']} is {_day(base['starts'])} already. To take it away use do=remove. To move it give to_day or another time")
         calendar.change(db, e["uid"], **new)
         now = calendar.get(db, e["uid"])
-        return self._did(f"{e['title']} is now {now['title']}, {_day(now['starts'])}")
+        return self._did(f"{e['title']} is now {now['title']}, {_day(now['starts'])}{' to ' + now['ends'][11:16] if new.get('ends') else ''}")
 
     def _own_words(self, day, time, end_time, repeats):
         """A model may lose the time or count to the wrong day. The owner's own sentence decides, when it names only one and this is the first entry."""
@@ -821,11 +910,29 @@ class Toolbox:
             raise PermissionError("The owner only asked a question, so nothing is written. Answer it")
         if truth.DRAFT.search(self.text) and not re.search(r"\b(?:notes?|inbox|vault|save|keep|store|remember|put)\b", self.text, re.I):
             raise PermissionError("The owner asked for the text itself, not to have it saved. Write the whole text in the answer")
+        if do == "remember" and (there := self._named_file()):
+            raise ValueError(f"The owner named a file that is there: {there}. Put it in that file, not in the memory")
+        if do == "write in inbox" and (there := self._named_note()):
+            raise ValueError(f"The owner named a note that is there: {there}. Use change_files with do=add lines, files=[\"{there}\"] and the new line in text")
         r = self.c._write(text, f"written by {self.by or 'Corvus'} when the owner asked: {self.text[:100]}") if do == "write in inbox" else self.c._remember(text)
         if not re.match(r"Written|I'll remember|I know", r.text):
             raise ValueError(r.text)
         self.show = r.show
         return self._did(r.text)
+
+    def _named_note(self) -> str:
+        """"Add to my forces note that ..." is about that note, and not about the inbox. Its path, when just one fits."""
+        m = re.search(r"\b(?:to|in|into|on|onto|under) (?:my |the |our )?((?:[\w'-]+ ){1,4}?)notes?\b(?! (?:that |in |to )?(?:my |the )?inbox)", self.text, re.I)
+        words = [w for w in re.findall(r"[^\W_]+", m[1].casefold()) if w not in ("a", "an", "new", "inbox", "quick", "short", "this", "that", "of")] if m else []
+        if not words or re.search(r"\binbox\b", self.text, re.I):
+            return ""
+        dirs, fits = registry.vault_dirs(registry.load()), []
+        for r in self.c.db.execute("SELECT vault, path FROM note_files"):
+            title = set(re.findall(r"[^\W_]+", r["path"].rsplit("/", 1)[-1][:-3].casefold()))
+            if set(words) <= title and r["vault"] in dirs and (dirs[r["vault"]] / r["path"]).is_file():
+                fits.append((len(title), self.hands._name(dirs[r["vault"]] / r["path"])))
+        fits.sort()
+        return fits[0][1] if fits and (len(fits) == 1 or fits[0][0] < fits[1][0]) else ""
 
     # --- a script of its own ---
 
@@ -883,14 +990,52 @@ class Toolbox:
             self._plan(f"Save {len(places)} files, such as {', '.join(p.name for p in list(places)[:3])}?", save)
         return f"{said[-3000:]}\n{self._did(save())}".strip()
 
-    def make(self, kind="", title="", content="", folder="", change=0):
+    def _as_pdf(self, from_file, folder):
+        """The file as it is, word for word. Asked for his notes as a PDF, a model once wrote notes of its own instead."""
+        f = self._files([from_file])[0]
+        if f.suffix.lower() not in (".txt", ".md", ".csv", ".docx", ".odt", ".rtf", ".xlsx", ".ods", ".pptx", ".odp"):
+            raise ValueError(f"{f.name} can't be turned into a PDF this way. A picture can be, with run_script")
+        if f.suffix.lower() not in (".txt", ".md", ".csv") and ("downloads" in self.hands._name(f).casefold() or _from_outside(f)):
+            raise PermissionError("That document may come from others, so it isn't opened in an office program by itself. Read it with read_file, or let the owner open it")
+        place = Path(self.hands._place(f"{folder.strip('/')}/{f.stem}.pdf")) if folder else f.with_suffix(".pdf")
+        n = 2
+        while place.exists():
+            place, n = place.with_name(f"{f.stem} {n}.pdf"), n + 1
+        place = Path(self.hands.allowed("write", str(place), "text").path)
+        desk = paths.data_dir().parent / f"{paths.data_dir().name}Copies" / f"talk{self.number}"
+        shutil.rmtree(desk, ignore_errors=True)
+        desk.mkdir(parents=True)
+        try:
+            if f.suffix.lower() in (".txt", ".md", ".csv"):  # as plain text in UTF-8, or a list becomes a sheet and æ becomes something else
+                (desk / "from.txt").write_text(self._words_of(f, 2_000_000).text, encoding="utf-8-sig")
+                made = works.office(desk, "from.txt", "pdf")
+            else:
+                shutil.copyfile(f, desk / f"from{f.suffix.lower()}")
+                made = works.office(desk, f"from{f.suffix.lower()}", "pdf")
+            data = made.read_bytes()
+        finally:
+            shutil.rmtree(desk, ignore_errors=True)
+        self.hands._store(place, data)
+        return self._did(f"Saved {self.hands._name(place)}, with exactly what is in {f.name}")
+
+    def make(self, kind="", title="", content="", folder="", change=0, from_file=""):
         """A real file, opened to check it before it is saved, or a page that is shown beside the talk. Every version is kept."""
+        if from_file and not change:
+            if self.question:
+                raise PermissionError("The owner only asked a question, so no file is made. Answer it")
+            if kind != "pdf":
+                raise ValueError("from_file is only for kind=pdf. For another kind, read the file with read_file and give its own text in content")
+            return self._as_pdf(from_file, folder)
+        known = [f for n, _, ok, got in self.calls if n == "find_files" and ok for f in re.findall(r"^(\S.*?) \| ", got, re.M)]
+        if content.strip() and not change and 0 < len(known) <= 5 and OWN_FILE.search(self.text) and not any(n in ("read_file", "helpers", "run_script") and ok for n, _, ok, _ in self.calls):
+            raise ValueError(f"You haven't read {' or '.join(known)}, so that content is made up. " + ("Use from_file with its path, and it becomes a PDF as it is" if kind == "pdf" else "Read it first, and use what stands in it"))
         if not change and content.strip():  # made again in the same request: a new version, not a second file
             change = self.made.get((kind, " ".join(title.split()).casefold()), 0)
         old = works.get(self.c.db, int(change)) if change else None
         if old and not content.strip():
             return f"Number {old['id']}, {old['name']} ({old['kind']}), as it is now:\n{old['content'][:20000]}"
-        kind, title = old["kind"] if old else kind, " ".join((title or (old or {"name": ""})["name"]).split())
+        as_pdf = bool(old and old["place"].endswith(".pdf")) if old and kind != "word" else kind == "pdf"  # made as a Word file, and saved as PDF
+        kind, title = old["kind"] if old else "word" if as_pdf else kind, " ".join((title or (old or {"name": ""})["name"]).split())
         if kind not in works.KINDS or not title or not content.strip():
             raise ValueError("Give kind, title and the whole content")
         if kind == "page":
@@ -905,17 +1050,18 @@ class Toolbox:
         if old and old["place"] and not folder:
             place = Path(old["place"])
         else:
-            name = files.safe_name(title).removesuffix(works.KINDS[kind])
-            place = Path(self.hands._place(f"{folder.strip('/') or 'Documents'}/{name}{works.KINDS[kind]}"))
+            ending = ".pdf" if as_pdf else works.KINDS[kind]
+            name = files.safe_name(title).removesuffix(ending)
+            place = Path(self.hands._place(f"{folder.strip('/') or 'Documents'}/{name}{ending}"))
             n = 2
             while place.exists():  # never over a file that is there
-                place, n = place.with_name(f"{name} {n}{works.KINDS[kind]}"), n + 1
+                place, n = place.with_name(f"{name} {n}{ending}"), n + 1
         place = Path(self.hands.allowed("write", str(place), "text").path)
         desk = paths.data_dir().parent / f"{paths.data_dir().name}Copies" / f"talk{self.number}"
         shutil.rmtree(desk, ignore_errors=True)
         desk.mkdir(parents=True)
         try:
-            data, pages, found = works.build(kind, title, content, desk, lambda words: run(-self.number, words, desk, 90, programs=python, most=BACK), school=bool(works.SCHOOL.search(self.text)))
+            data, pages, found = works.build(kind, title, content, desk, lambda words: run(-self.number, words, desk, 90, programs=python, most=BACK), school=bool(works.SCHOOL.search(self.text)), pdf=place.suffix == ".pdf")
         finally:
             self.c.kill_box(-self.number)
             shutil.rmtree(desk, ignore_errors=True)
@@ -1197,11 +1343,11 @@ class Toolbox:
                  "It has copies of the files you name, under the same paths, such as Image.open('Pictures/a.heic'). The list `files` holds those paths. "
                  "A file it saves or changes, such as 'Documents/b.docx', is saved at that same path for the owner. print() what you want to know. It has PIL with HEIC, pypdf, docx, openpyxl and pptx.",
                  {"files": many("Paths of the files the script reads. * fits many, such as Pictures/*.heic"), "code": "The whole script"}, self.run_script, ("code",)),
-            Tool("make", "Makes a real Word, PowerPoint or Excel file, or a page: a small app, chart, diagram or game shown beside the talk. Use it for every document, presentation, spreadsheet, diagram and small app.",
-                 {"kind": one_of(*works.KINDS), "title": "A short name", "content": "All of it. word and powerpoint: Markdown with # headings, lists, **bold**, | tables |. In powerpoint each # is a new slide with few words, and a line 'Notes: ' is what to say. "
+            Tool("make", "Makes a real Word, PowerPoint, Excel or PDF file, or a page: a small app, chart, diagram or game shown beside the talk. Use it for every document, presentation, spreadsheet, diagram and small app.",
+                 {"kind": one_of(*works.KINDS, "pdf"), "title": "A short name", "content": "All of it. word, pdf and powerpoint: Markdown with # headings, lists, **bold**, | tables |. In powerpoint each # is a new slide with few words, and a line 'Notes: ' is what to say. "
                   "excel: ## for each sheet, then a | table | whose cells may be formulas such as =SUM(B2:B5). A chart is a line: chart: column | Title | A, B | 1, 2 (in excel cells: A2:A5 | B2:B5; kinds bar, column, line, pie). page: one whole HTML file with its style and script inside, no internet",
-                  "folder": "Where to save it, such as Documents. Leave it out for a page", "change": number("To change something you made: its number. Without content you get what is in it now")}, self.make, ()),
-            Tool("pc", "Controls the PC: volume, light, music, timer, VPN, power, the page in the browser (back, reload, scroll, close the tab), and the windows of open programs: close, minimize, maximize, left half, right half.", {"do": one_of(*PC), "value": "How much or which one, such as 30, a playlist, 10 minutes or a country", "app": "The program, for its window or its sound. Several with commas between. look at windows shows which are open"}, self.pc, ("do",)),
+                  "folder": "Where to save it, such as Documents. Leave it out for a page", "from_file": "Only for kind=pdf: the path of a file that is there, to turn it into a PDF as it is. Then no content", "change": number("To change something you made: its number. Without content you get what is in it now")}, self.make, ()),
+            Tool("pc", "Controls the PC: volume, light, music, timer, clipboard, VPN, power, the page in the browser (back, reload, scroll, close the tab), and the windows of open programs: close, minimize, maximize, left half, right half.", {"do": one_of(*PC), "value": "How much or which one, such as 30, a playlist, 10 minutes or a country", "app": "The program, for its window or its sound. Several with commas between. look at windows shows which are open"}, self.pc, ("do",)),
             Tool("open", "Opens a program, website, project, file or folder.", {"name": "Its name, address or path", "kind": one_of("program or website", "project", "file", "folder")}, self.open, ("name",)),
             Tool("search_page", "Searches on a website or on the web, or plays a video on YouTube, and shows it in the owner's browser. Use it when they ask to search, look up, google, find or play something on a site. It works with Local only on.",
                  {"words": "What to search for or play, in the owner's own words, without the name of the site", "do": one_of("search", "play"), "site": "Such as YouTube, Reddit or Wikipedia. Leave it out for the web"}, self.search_page, ("words",)),
@@ -1295,3 +1441,14 @@ def _all_said(address, text):
     words = [*re.findall(r"[^\W_]+", re.sub(r"\.[a-z]{2,6}$", "", host)), *re.findall(r"[^\W_]+", rest)]
     said = set(re.findall(r"[^\W_]+", text.casefold()))
     return bool(words) and all(w in said for w in words)
+
+
+def compared(text: str, result: str) -> str:
+    """Numbers held against a limit by code. A small model once called 157 GB "more than 200 GB"."""
+    m = LIMIT.search(text)
+    if not m or not (m["unit"].lower() in ("gb", "mb", "kb", "tb", "%", "percent")):
+        return result
+    unit, limit = m["unit"].replace("percent", "%"), float(m["n"].replace(",", "."))
+    found = dict.fromkeys(re.findall(rf"(\d+(?:[.,]\d+)?) ?{re.escape(unit)}", result, re.I))
+    lines = [f"{n} {unit} is {'less than' if float(n.replace(',', '.')) < limit else 'more than' if float(n.replace(',', '.')) > limit else 'exactly'} {m['n']} {unit}" for n in list(found)[:6]]
+    return f"{result}\n(Worked out: {'; '.join(lines)}.)" if lines else result

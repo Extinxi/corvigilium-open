@@ -39,7 +39,7 @@ So code decides this, by rules you can read in `core/groups.py`. The model doesn
 | Two parts that change the same project | One agent. Two would write over each other |
 | Finished code | Always looked at by another agent than the one that wrote it |
 
-Measured with `tools/try_groups.py` on 18 requests: 15 right before these rules, 18 after them. The rules were written after seeing the first misses, so expect somewhat less on new wordings. The nine easy ones went to one agent both times.
+Measured with `tools/try_groups.py` on 18 requests: 15 right before these rules, 18 after them. The rules were written after seeing the first misses. On 24 new wordings from somebody who hadn't seen the rules, 19 were right the first time and 23 after those kinds were added. The nine easy ones went to one agent both times.
 
 ## Memory and search
 

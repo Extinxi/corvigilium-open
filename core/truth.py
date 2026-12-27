@@ -21,7 +21,11 @@ _OPEN = r"opened|launched"
 _SAVE = r"saved|noted|stored|logged|recorded|written|wrote|remembered|forgotten"
 _LOOK = r"searched|looked|read|checked|reviewed|found|gone|verified|tested|confirmed|scanned|analy[sz]ed"
 _DO = (r"fixed|changed|started|begun|began|added|created|made|built|drafted|sent|closed|stopped|paused|finished|completed|updated|moved|removed|deleted|renamed|set|turned|scheduled"
-       r"|booked|run|ran|installed|downloaded|prepared|generated|implemented|adjusted|corrected|played|connected|cancelled|canceled|cleaned|sorted|organi[sz]ed|copied|pasted|uploaded|committed|pushed|queued|assigned|asked the|told the")
+       r"|booked|run|ran|installed|downloaded|prepared|generated|implemented|adjusted|corrected|played|connected|cancelled|canceled|cleaned|sorted|organi[sz]ed|copied|pasted|uploaded|committed|pushed|queued|assigned|asked the|told the|converted|exported|imported|muted|unmuted|resized|shrunk|merged|combined|split|extracted|unpacked|unzipped|zipped|compressed|swapped|replaced|dimmed|lowered|raised|put|placed|duplicated|cropped|rotated|minimi[sz]ed|maximi[sz]ed|locked|restarted|emptied|cleared|edited|rescheduled|enabled|disabled|activated|transferred")
+# After "I've" every other verb is a claim of work too, but for those of thinking and talking. A list of work verbs is never whole: "I've converted your notes" once stood though nothing was made.
+_TALK = (r"noticed|decided|considered|understood|learned|tried|answered|listed|explained|mentioned|described|included|assumed|based|used|received|summari[sz]ed|translated|compared|calculated|counted|figured|worked|thought|wanted|needed|liked|loved"
+         r"|enjoyed|suggested|recommended|outlined|highlighted|estimated|rounded|identified|determined|interpreted|treated|offered|asked|provided|shared|showed|skipped|ignored|failed|missed|refused|attempted|reached|happened|lived|heard|marked|tailored|kept|limited|shortened|simplified|phrased|rephrased|reworded|called|named|promised|claimed|apologi[sz]ed|misunderstood|confused|repeated|stated|noted|concluded|covered|focused|picked|selected|avoided|omitted|structured|formatted|grouped|ordered|ranked|ended|stayed|remained|expected|hoped|planned|imagined|trained|designed|programmed|allowed|experienced|loaded|given|located|spotted|viewed|examined|inspected|evaluated|assessed|double-checked|cross-checked|gathered|collected|obtained|retrieved|pulled|matched|broken")
+_STATE = re.compile(r"\b(?:your|the) (?:[\w'-]+ ){1,5}(?:is|are) now (?:an?|on|in|off|at|part of) |\b(?:has|have) been (?:\w+ed|sent) (?:to|on|in|into) your ", re.I)  # "Your notes are now a PDF in Documents"
 _NOT_WORK = r"waiting|asking|assuming|thinking|guessing|talking|referring|saying|missing|having|being|running (?:on|locally|as)|listening|speaking|using|hoping|wondering|trying|willing|suggesting|telling|learning|going"
 _CALM = r"be|need|not|never|have to|assume|say|admit|keep (?:it|this|my)|stay|answer|explain|wait|always|only|probably|try|tell|help|do my best|leave (?:it|that|this)|stop here|stick|go with|ask"
 _SHOWS = r"give|show|provide|share|list|walk|present|start with|begin with"
@@ -31,10 +35,11 @@ _ONGOING = re.compile(rf"\bi(?:'m| am) {_ADV}(?!(?:{_NOT_WORK})\b)(?P<verb>\w+in
                       rf"|\b(?:the|an|my|your) (?:\w+ )?(?:builder|helper|checker|researcher|librarian|agents?|local models?) (?:is|are) {_ADV}(?!{_NOT_WORK})\w+ing\b"
                       rf"|\b{_IT}(?:'s| is| are) (?:still |now |currently )*(?:in progress|underway|being \w+ed|being (?:built|written|made)|on (?:its|the) way)\b|^\W*(?:still )?(?:working on (?:it|that|this)|on it)\b|\bsorry for the (?:delay|wait)|\bapologi[sz]e for the (?:delay|wait)", re.I)
 _PROMISED = re.compile(rf"\b(?:i(?:'ll| will| shall)|i(?:'m| am) (?:now )?(?:going to|about to)|let me) {_ADV}(?P<verb>(?!(?:{_CALM})\b)\w+(?: with)?)", re.I)
+_FIRST = re.compile(r"\bi (?:need|have) to (?:first )?(?:check|look|find|read|see|open|search)\b", re.I)  # "I need to check the clipboard first", and then nothing
 _READY = re.compile(rf"\b{_IT}(?:'ll| will| should| is going to) (?:\w+ )?be (?:\w+ )?(?:ready|done|finished|complete|completed|there)\b|\bi(?:'ll| will) be (?:right )?back\b|\bgive me (?:just )?a (?:moment|minute|second|sec|bit)\b", re.I)
 _FINISHED = re.compile(rf"\bi(?:'ve| have|) {_ADV}(?:(?P<open>{_OPEN})|(?P<save>{_SAVE})|(?P<look>{_LOOK})|(?P<do>{_DO}))\b(?! (?:a |some |my )?(?:mistakes?|errors?|wrong|sense|sure|up my mind))"
                        rf"|\b{_IT}(?:'s| is| are| has| have) (?:now |already |all |been )+(?:(?P<open2>{_OPEN}|open)|(?P<save2>{_SAVE})|(?P<do2>{_DO}|done|ready|complete|set up|live|in place))\b"
-                       rf"|^\W*(?!(?:set|run|put|built|turned)\b(?! ?[.!]))(?!\w+ in (?:the )?\d)(?:all )?(?:(?P<open3>{_OPEN})|(?P<save3>{_SAVE})|(?P<do3>{_DO}|done))(?=[.!:,]| (?:it|that|this|your|the|to|for|in|into)\b|$)", re.I)
+                       rf"|^\W*(?!(?:set|run|put|split|built|turned)\b(?! ?[.!]))(?!\w+ in (?:the )?\d)(?!converted (?:in)?to (?!an?\b|pdf|word|excel|png|jpe?g|mp3|text|html))(?:all )?(?:(?P<open3>{_OPEN})|(?P<save3>{_SAVE})|(?P<do3>{_DO}|done))(?=[.!:,]| (?:it|that|this|your|the|to|for|in|into)\b|$)", re.I)
 _MEMORY = re.compile(r"\bremember|\bkeep (?:that|this|it) in mind|\bmake (?:a )?note\b", re.I)
 # What each kind of claim needs to have happened in this same turn.
 BACKED_BY = {"open": {"open_program", "command"}, "save": {"write_inbox", "remember", "command"}, "look": {"search_notes", "read_note", "command", "notes"}, "do": {"command"}}
@@ -166,6 +171,8 @@ def claim(sentence: str, did: set[str] = frozenset(), words: int = 0) -> str | N
         return "ongoing"
     if _READY.search(s) and not _CONDITION.search(s):
         return "promised"
+    if _FIRST.search(s) and not _CONDITION.search(s) and not did & BACKED_BY["do"]:
+        return "promised"
     m = _PROMISED.search(s)
     if m and not _CONDITION.search(s):
         if _MEMORY.search(s):
@@ -177,6 +184,8 @@ def claim(sentence: str, did: set[str] = frozenset(), words: int = 0) -> str | N
         kind = next((k.rstrip("23") for k, v in m.groupdict().items() if v), "do")
         if not did & BACKED_BY[kind]:
             return "remember" if kind == "save" and not re.search(r"\bfile|\bcalendar", s, re.I) else "finished"
+    if not did & BACKED_BY["do"] and (_STATE.search(s) or re.search(rf"\bi(?:'ve| have) {_ADV}(?:\w+ly )?(?!(?:{_TALK}|{_LOOK}|{_OPEN}|{_SAVE})\b)\w+ed\b", s, re.I)):
+        return "finished"
     return None
 
 

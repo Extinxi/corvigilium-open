@@ -12,7 +12,7 @@ from apps import cards, names
 from models import catalog, ollama
 from models.claude import Tool
 
-from . import calendar, loop, manner, memory, ocr, paths, plain, recall, registry, said, screen, shared, skills, takeover, tools, truth, works
+from . import calendar, groups, loop, manner, memory, ocr, paths, plain, recall, registry, said, screen, shared, skills, takeover, tools, truth, works
 
 STEPS, SECONDS = 16, 150
 CONTEXT, ROOM = 16384, 26_000
@@ -21,7 +21,7 @@ POINTS_WITH = "hf.co/mradermacher/GUI-Owl-1.5-8B-Instruct-GGUF:Q4_K_M"  # finds 
 ASKS = re.compile(r"\W*(?:(?:hey|hi|ok|okay|so|and|but|corvus|please|um+|uh+)\b\W*)*(?:(?:until|till|since|from|by|between|for|in|on|at|to|with|of|about|during|after|before|under) (?=(?:what|which|whom?|whose|when|how|where)\b))?(?:what(?:'?s|s| is| are)?|which|who(?:se|'s)?|how|why|when|where|(?:is|are|am|was|were|does|did|has|had|should)|(?:do|have) (?:i|you|we|they|my|any|it)|can i|could i|may i|will i|tell me|do you)\b", re.I)
 _VERB = (r"(?:turn(?! out)|set|make|put|play|pause|stop|start|open|close|move|delete|remove|rename|create|copy|lock|mute|add|change|bring|empty|press|click|take|write|save|remember|remind|schedule|cancel|sort|organi[sz]e|tidy|clean|fix|merge|combine"
          r"|convert|unpack|unzip|zip|resize|shrink|send|replace|get rid|throw|download|install|build|edit|update|fill|swap|split|rotate|crop|compress|connect|disconnect|print|order|buy|book|call|mail|email|post|publish|pay)")
-ORDERS = re.compile(rf"(?:\b(?:can|could|will|would) (?:you|u)(?: please| just)? {_VERB}\b|(?:^|[.!?;:,]\s*|\band (?:then )?|\bthen |\bplease )(?:please )?{_VERB}\b)", re.I)
+ORDERS = re.compile(rf"(?:\b(?:can|could|will|would) (?:you|u)(?: please| just)? {_VERB}\b|(?:^|[.!?;:,]\s*|\band (?:then )?|\bthen |\bplease |\bso |\bjust |^(?:in|on|for) [\w' ]{{2,30}}? )(?:please )?{_VERB}\b)", re.I)
 
 MINE = re.compile(r"\b(?:my|mine|i|me|pc|computer|disk|disc|drive|folder|files?|calendar|notes?|downloads|desktop|documents|pictures|screen|programs?|memory)\b", re.I)  # a fact about the owner or the PC, that nobody can know without looking
 
@@ -339,6 +339,10 @@ class Free:
             reply = self._work(text, sure=True)
             if reply:
                 return reply
+        if not question and not draft and named and (groups.in_code(text) or len(named) > 1 and groups.divide(text, self._named)) and not HOW.search(text):  # "Paint Tool needs a fill bucket"
+            reply = self._work(text, sure=True)
+            if reply:
+                return reply
         own = bool(MINE.search(text) or named)
         at_screen = front_only(text) or bool(self.eyes and screen.on(self.db) and screen.HERE.search(text) and not MINE.search(text))
         hits = recall.find(self.db, text, 8, before=self.number) if question and not at_screen else []
@@ -361,7 +365,7 @@ class Free:
 
         def use(name, given):
             self.step(_step(name, given))
-            result = box.use(name, given)
+            result = tools.compared(text, box.use(name, given)) if name in ("look", "find_files") else box.use(name, given)
             if len(box.calls) >= STEPS:
                 result += "\n(That was the last step. Answer the owner now with what is done and what isn't.)"
             return result
@@ -381,6 +385,9 @@ class Free:
             if "claim" not in nudged and (wrong or draft and truth.stalls(words)):
                 nudged.append("claim")
                 return truth.AGAIN.format(claim=(wrong or [("", words)])[0][1][:200], question=text)
+            if "claim" in nudged and "do it" not in nudged and not box.done and not question and any(k == "promised" for k, _ in wrong):
+                nudged.append("do it")
+                return f"You said what you would do, but it isn't done. Do it now with the tool for it, or say why it can't be done. The request: {text}"
             if not box.done and not question and not draft and named and OTHER_WORK.search(text) and not HOW.search(text):
                 box.final = self._work(text, sure=True)  # it is about a project's own files, so an agent does it after a yes
                 if box.final:
@@ -398,6 +405,13 @@ class Free:
                 nudged.append("open")
                 return f"You found the file, but you haven't opened it, so you can't know what is in it. Use read_file, then answer: {text}"
             failed = box.failed()
+            if re.search(r"\bclipboard\b|\bcopy\b.*\bpaste\b", text, re.I) and not question and not box.done and _gives_up(words) and "clip" not in nudged and any(ok and n in ("read_file", "notes") for n, _, ok, _ in box.calls):
+                nudged.append("clip")
+                return "There is a tool for that: pc with do=put text on the clipboard and the text in value. Use it now with what you found."
+            unread = not any(n in ("find_files", "read_file") for n, *_ in box.calls) and re.search(r"\b(?:lists?|files?|sheet|budget|documents?)\b", text, re.I)  # it looked, but not at the files
+            if (words.rstrip().endswith("?") or _LOST.search(words)) and not draft and "look" not in nudged and not box.done and (unread or not any(ok for n, _, ok, _ in box.calls if n != "notes")) and (unread or box._said_folders() or re.search(r"\b(?:playing|song|music|windows?|open|running|file|folder|screen|program|app|volume|brightness|vpn|calendar|downloads?|desktop|number|address)\b", text, re.I)):
+                nudged.append("look")
+                return f"You gave up without looking. Look first with a tool: look shows windows, music, programs, sound and more, find_files finds files, calendar shows days. Then do what was asked, or say what you saw. The request: {text}"
             if not question and ORDERS.search(text) and not draft and not box.done and "nothing" not in nudged and not _gives_up(words):
                 nudged.append("nothing")
                 return f"Nothing has been changed yet. The request was: {text}\nDo it now with the tools. If it can't be done, say so and why."

@@ -19,8 +19,16 @@ WIDE = re.compile(r"\b(?:each|every|all|both|compare|across|go (?:through|over)|
                   r"|\bwhich\b.{0,60}\b(?:cheapest|shortest|longest|best|worst|lowest|highest|most|least|fastest|slowest)\b", re.I)
 STEPS = re.compile(r"\b(?:then|after (?:that|which)|afterwards|when (?:that|it)(?:'s| is) done|once (?:that|it)|based on)\b", re.I)
 _APART = re.compile(r"\s*(?:[.;]\s+|,?\s+(?:and|while)\s+)(?:(?:at the same time|meanwhile|also|in parallel|side by side)\s*,?\s+)?", re.I)
-_DOES = re.compile(r"\b(?:fix|repair|debug|refactor|build|rebuild|improve|correct|rewrite|optimi[sz]e|change|make|create|add|remove|update|write|adjust|rename|replace|clean|sort|tidy|check|review|test|inspect)\b", re.I)
+_DOES = re.compile(r"\b(?:(?:fix|refactor)(?:es|s)?|(?:repair|debug|build|rebuild|improve|correct|rewrite|optimi[sz]e|change|make|create|add|remove|update|write|adjust|rename|replace|clean|sort|check|review|test|inspect)s?|tid(?:y|ies)"
+                   r"|(?:needs?|should (?:have|get)|could use|wants?) (?:an?|some|more|the|to|its|better|new)|has to)\b", re.I)
+# Not work in the code of a project: these go to the tools for them.
+_ELSEWHERE = re.compile(r"\b(?:calendar|calender|remind(?:er)?s?|notes?|inbox|folders?|files?|desktop|downloads|pictures?|photos?|screenshots?|open|play|pause|meeting|deadline|status|playlist|tasks?|to-?dos?|lists? of|ideas?|goals?|milestones?|steps?|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|email|mail|message|money|account)\b", re.I)
 _LOOKS = re.compile(r"^\W*(?:(?:please|also|one|let|have|the|checker|agents?)\W+)*(?:checks?|reviews?|tests?|inspects?)\b", re.I)
+
+
+def in_code(text: str) -> bool:
+    """Whether something is to be done with a project itself. Only asked when a project is named, and a card asks for a yes anyway."""
+    return bool(_DOES.search(text)) and not _ELSEWHERE.search(text)
 
 
 def of(agent: str) -> str:

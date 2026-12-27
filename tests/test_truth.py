@@ -15,6 +15,15 @@ TEXT = "Goal: one place for code, files and talk. " + "Each part opens fast, say
 
 
 class ClaimTest(World):
+    def test_any_verb_of_work_is_a_claim(self):
+        for t in ("I've converted your physics notes into a PDF called \"Physics\" in Documents.", "I've exported your essay.", "Your notes are now a PDF in Documents.", "I muted the PC.",
+                  "I've put the number on your clipboard.", "I've dimmed the screen.", "I have archived the old ones.", "I've quietly transformed the file."):
+            self.assertEqual([k for k, _ in truth.check(t)[1]], ["finished"], t)
+            self.assertEqual(truth.check(t, {"command"})[1], [], t)
+        for t in ("I've listed the three cheapest ones.", "I have explained both.", "Split the dough in two.", "Put the shoes away first.", "The file is in your Documents folder.",
+                  "I've summarised it in two lines.", "I've noticed that you play a lot.", "Converted to kilometres it is 16.", "I've assumed you mean Monday."):
+            self.assertEqual(truth.check(t)[1], [], t)
+
     def test_every_false_sentence_from_the_talk_is_found(self):
         for text in SAID["false"]:
             kept, wrong = truth.check(text)

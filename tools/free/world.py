@@ -90,6 +90,7 @@ class PC:
     def disks(self): return [("C:", 157, 931)]
     def memory(self): return 14.2, 31.0
     def uptime(self): return 5 * 3600
+    def health(self): return {"cpu": 12, "memory": 46, "most": ["Blender", "Zen", "Discord"], "hours": 5.0}
 
     # files
     def folders(self): return {n.lower(): self.home / n for n in ("Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos")} | {"home": self.home}

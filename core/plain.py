@@ -37,14 +37,14 @@ MEANS = {"next": r"\b(?:next|skip\w*|another)\b", "previous": r"\b(?:previous|la
          "up": r"\b(?:up|louder|raise|increase|higher)\b", "down": r"\b(?:down|quieter|lower\w*|decrease|drop\w*|reduce)\b", "desktop": r"\bdesktop\b"}
 
 
-TOLD = re.compile(r"\W*(?:(?:so|well|and|but|yeah|oh|hey|corvus)\b\W*)*(?:(?:someone|somebody|everyone|nobody|he|she|they|my (?:friends?|mom|mum|dad|brother|sister|teacher|mate|cousin|boss|parents)|the teacher)\b|(?:last (?:night|week|time|year)|yesterday|earlier today|the other day)\b"
+TOLD = re.compile(r"\W*(?:(?:so|well|and|but|yeah|oh|hey|corvus)\b\W*)*(?:(?:someone|somebody|everyone|nobody|he|she|they|my (?:\w+ )?(?:friends?|mom|mum|dad|brother|sister|teacher|mate|cousin|boss|parents)|the teacher)\b|(?:last (?:night|week|time|year)|yesterday|earlier today|the other day)\b"
                   r"|i (?:was(?! (?:just )?(?:wondering|hoping|thinking (?:you|we)))|were|had|went|opened|closed|played|searched|watched|heard|saw|used to|tried|never|always|usually|sometimes)\b)", re.I)
 
 
 def only_told(text: str) -> bool:
     """"My friend plays lofi on YouTube all day" tells something. "My friend is here, so mute the sound" has an order in it."""
     from .free import ORDERS
-    return bool(TOLD.match(text)) and not ORDERS.search(text) and not re.search(r"\bso\b|\b(?:can|could|will|would) you\b|\bplease\b|\bi (?:want|need)\b", text, re.I)
+    return bool(TOLD.match(text)) and not ORDERS.search(text) and not re.search(r"[,;.]\s*so\b|\b(?:can|could|will|would) you\b|\bplease\b|\bi (?:want|need)\b", text, re.I)
 
 
 def fits(text: str) -> bool:

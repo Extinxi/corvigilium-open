@@ -1,6 +1,6 @@
 """Free requests against a made-up PC: how many work, how long they take, and whether anything else was changed or claimed.
 
-    set CORVIGILIUM_DATA to a temporary folder, then: python -m tools.try_free [--old] [--daily] [--only 1,5,9] [--part 1/3] model
+    set CORVIGILIUM_DATA to a temporary folder, then: python -m tools.try_free [--old] [--daily] [--fresh] [--fresh2] [--only 1,5,9] [--part 1/3] model
 The requests and their checks are in tools/free/asks.py. Nothing real is touched: files, programs, windows and settings are pretend.
 """
 import json
@@ -68,7 +68,13 @@ def main():
     model = words[-1]
     ollama.Session(model).start()
     done = []
-    for a in daily.ASKS if "--daily" in words else asks.ASKS:
+    if "--fresh2" in words:  # a second list, for what was mended after the first
+        from tools.free.fresh2 import ASKS as those
+    elif "--fresh" in words:  # written by somebody who hadn't seen the code
+        from tools.free.fresh import ASKS as those
+    else:
+        those = daily.ASKS if "--daily" in words else asks.ASKS
+    for a in those:
         if only and a["n"] not in only or a["n"] % part[1] != part[0] % part[1]:
             continue
         r = one(a, model, old)
