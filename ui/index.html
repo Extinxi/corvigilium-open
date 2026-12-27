@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file: 'unsafe-inline' 'unsafe-eval'">
+<title>Corvigilium</title>
+<link rel="stylesheet" href="plain.css">
+<!-- The plain page: the same app without the moving dots. It opens by itself when they can't be drawn. -->
+<header><img src="eye.svg" alt=""><time id="clock"></time><span id="model"></span><span id="win"><button type="button" data-win="min" aria-label="Minimise" title="Minimise">&#8211;</button><button type="button" data-win="max" aria-label="Maximise" title="Maximise">&#9633;</button><button type="button" data-win="close" aria-label="Hide" title="Hide">&#215;</button></span></header>
+<main>
+  <section id="left"><h2>Today</h2><div id="today"></div><h2>Next days</h2><div id="days"></div><div id="shared"></div><button id="share" type="button">Add a shared calendar</button><button id="save" type="button">Save the calendar as a file</button></section>
+  <section id="talk"><div id="lines" aria-live="polite"></div>
+    <form><input id="say" autocomplete="off" aria-label="Write to Corvus" placeholder="Write to Corvus"><button id="hold" type="button" title="Hold to talk, or hold Right Ctrl">Hold to talk</button><button id="stop" type="button">Stop</button></form></section>
+  <section id="right"><h2>Projects</h2><div id="projects"></div><h2>Models</h2><div id="models"></div><h2>Voice</h2><button id="name" type="button">Listen for its name: off</button><h2>Help</h2><button id="commands" type="button">Everything you can say</button><h2>Internet</h2><button id="local" type="button">Local only: off</button><h2>Look</h2><button id="dots" type="button">Use the usual look</button><h2>The app</h2><button id="restart" type="button">Restart</button></section>
+</main>
+<script src="plain.js"></script>
+</html>

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file: 'unsafe-eval'">
+<title>Corvigilium code</title>
+<link rel="stylesheet" href="xterm.css"><link rel="stylesheet" href="code.css">
+<header><select id="project" aria-label="Project"></select><button id="branch" title="Switch branch" hidden></button><span id="state" role="status"></span><button id="palette" title="Everything you can do here (Ctrl+K)">Find a file or a command <kbd>Ctrl K</kbd></button></header>
+<nav id="views" aria-label="Side"></nav>
+<aside id="side" aria-label="Side panel"></aside>
+<main><div id="tabs" role="tablist" aria-label="Open files"></div><div id="view"></div></main>
+<section id="low" aria-label="Terminal and problems" hidden><div id="lowbar"></div><div id="lowview"></div></section>
+<dialog id="box"></dialog>
+<script src="parts.js"></script><script src="code.js"></script>
+</html>

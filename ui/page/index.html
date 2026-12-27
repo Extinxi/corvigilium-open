@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; font-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file: 'unsafe-inline' 'unsafe-eval'">
+<title>Corvigilium</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="more.css">
+<canvas id="c" aria-hidden="true"></canvas>
+<header><button id="brand" title="To the dashboard" aria-label="To the dashboard"><svg viewBox="32 56 460 400" fill="currentColor" aria-hidden="true"><path d="M232 56 C 372 56 472 142 492 296 C 450 230 394 196 329.1 185.5 A120 120 0 1 0 329.1 326.5 L393.8 373.6 A200 200 0 1 1 232 56 Z"/><circle cx="232" cy="256" r="50"/></svg></button>
+<nav id="menu"></nav><p id="stay"></p><div id="models" role="group" aria-label="Model"></div><div id="win"><button data-win="min" title="Minimise" aria-label="Minimise"></button><button data-win="max" title="Maximise" aria-label="Maximise"></button><button data-win="close" title="Hide (Corvigilium keeps running by the clock)" aria-label="Hide"></button></div></header>
+<i id="sees" role="img" aria-label="Corvus sees the window in front" title="Corvus sees the window in front. Turn it off in Settings" hidden></i><i id="hears" role="img" aria-label="The microphone is on" title="The microphone is on" hidden></i><button id="update" hidden>Restart to update</button><section id="pick" aria-label="Choose the exact model" hidden></section>
+<main id="dash">
+<section id="note" aria-label="Today"></section><section id="need" aria-label="Needs you"></section>
+<div id="talked" role="status"><p id="hint"></p><p id="said"></p><div id="answer"></div></div>
+<section id="page" class="where" aria-label="What is open" hidden></section>
+<button id="fly">Open the universe</button></main>
+<div id="space" hidden><div id="stars"></div><section id="spot" class="where" aria-label="Where you are in the universe"></section></div>
+<div id="reply" role="status" hidden></div>
+<section id="cal" aria-label="Calendar" hidden></section><section id="sheet" hidden></section>
+<div id="files" aria-label="Added files" hidden></div><form id="ask"><button type="button" id="talk" title="Hold to talk to Corvus, or hold Right Ctrl" aria-label="Hold to talk to Corvus"></button><input type="file" id="file" multiple hidden><button type="button" id="clip" title="Add a file" aria-label="Add a file"></button><input id="q" aria-label="Write to Corvus" placeholder="Write to Corvus" autocomplete="off"><button type="button" id="stop" title="Stop" aria-label="Stop" hidden></button></form>
+<script src="three.min.js"></script><script src="icons.js"></script><script src="data.js"></script><script src="kit.js"></script><script src="boot.js"></script>
+</html>

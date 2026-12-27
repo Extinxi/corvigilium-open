@@ -1,0 +1,18 @@
+{
+  "about": "Who may do what. Read by core/guard.py. An agent that isn't here may do nothing. A running job can never change this file.",
+  "reads": ["everything", "vaults", "project", "job", "given", "personal", "nothing"],
+  "writes": ["project", "vaults", "inboxes", "personal", "nothing"],
+  "agents": {
+    "corvus":     {"reads": ["everything"],        "writes": ["project", "vaults", "personal"], "web": "no", "programs": "yes"},
+    "librarian":  {"reads": ["vaults"],            "writes": ["vaults"],             "web": "no",       "programs": "no"},
+    "researcher": {"reads": ["job"],               "writes": [],                     "web": "yes",      "programs": "no"},
+    "builder":    {"reads": ["project", "vaults"], "writes": ["project"],            "web": "packages", "programs": "yes"},
+    "helper":     {"reads": ["personal"],          "writes": ["personal"],           "web": "no",       "programs": "no"},
+    "checker":    {"reads": ["project"],           "writes": [],                     "web": "no",       "programs": "tests"},
+    "guard":      {"reads": ["given"],             "writes": [],                     "web": "no",       "programs": "no"},
+    "operator":   {"reads": [],                    "writes": [],                     "web": "no",       "programs": "one"},
+    "analyst":    {"reads": ["given"],             "writes": [],                     "web": "no",       "programs": "no"},
+    "chat_only": {"reads": [],                    "writes": [],                     "web": "no",       "programs": "no"}
+  },
+  "package_sites": ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org"]
+}

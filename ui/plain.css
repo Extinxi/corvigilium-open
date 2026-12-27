@@ -1,0 +1,24 @@
+:root { color-scheme: dark; font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #050506; color: #c9c9ce }
+* { box-sizing: border-box }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column }
+header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; color: #8d8d95 }
+header img { width: 26px; height: 26px }
+#model { margin-left: auto }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 36px; padding: 0 28px 24px }
+section { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a2a2f transparent }
+h2 { font-size: 13px; font-weight: 400; color: #8d8d95; margin: 18px 0 8px }
+p { margin: 0 0 8px }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer }
+button:hover, button:focus-visible { color: #fff }
+:focus-visible { outline: 1px solid #77777f; outline-offset: 3px; border-radius: 3px }
+input:focus-visible { outline: 0 }
+#projects button, #models button { display: block; width: 100% }
+.quiet { color: #85858d } .waits, .on { color: #fff }
+#talk { display: flex; flex-direction: column; overflow: hidden }
+#lines { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a2a2f transparent }
+#lines p { white-space: pre-wrap; overflow-wrap: anywhere } #lines .you { color: #8d8d95; margin-top: 18px }
+form { display: flex; gap: 14px; border-top: 1px solid #232328; padding-top: 12px }
+input { flex: 1; font: inherit; color: #fff; background: none; border: 0; outline: 0 }
+@media (max-width: 900px) { main { grid-template-columns: 1fr 1.5fr } #right { display: none } }
+#today p { white-space: pre-wrap }
+header { app-region: drag } #win { app-region: no-drag; display: flex; gap: 4px } #win button { width: 32px; text-align: center; font-size: 16px }

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+/models/hf/
+/step0/results/claude.json
+recordings/
+*.wav
+.claude/worktrees/
+models/*.onnx
+/example-data/
+.made-by-skeleton

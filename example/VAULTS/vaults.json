@@ -1,0 +1,198 @@
+{
+  "about": "The one list of vaults, subjects, groups and projects. Everything here is invented.",
+  "hub": "Hub",
+  "vaults": [
+    {
+      "name": "Hub",
+      "folder": "Hub",
+      "inbox": "Inbox",
+      "symbol": "Hub/symbols/corvigilium-eye.svg"
+    },
+    {
+      "name": "School",
+      "folder": "School",
+      "inbox": "Inbox",
+      "symbol": "Hub/symbols/cap.svg"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "corvus",
+      "name": "Corvigilium",
+      "about": "Headquarters",
+      "floors": 8,
+      "sides": 2,
+      "symbol": "Hub/symbols/corvigilium-eye.svg",
+      "means": "the raven's watch"
+    },
+    {
+      "id": "school",
+      "name": "School",
+      "about": "One home for each subject",
+      "floors": 8,
+      "sides": 2,
+      "symbol": "Hub/symbols/cap.svg"
+    },
+    {
+      "id": "games",
+      "name": "Work",
+      "about": "Put your own kind of project here",
+      "floors": 8,
+      "sides": 2,
+      "symbol": "Hub/symbols/blocks.svg"
+    },
+    {
+      "id": "apps",
+      "name": "Personal",
+      "about": "And another kind here",
+      "floors": 8,
+      "sides": 2,
+      "symbol": "Hub/symbols/grid.svg"
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-current",
+      "name": "Current",
+      "building": "apps",
+      "symbol": "Hub/symbols/grid.svg",
+      "states": [
+        "active",
+        "waiting"
+      ]
+    },
+    {
+      "id": "g-earlier",
+      "name": "Earlier",
+      "building": "apps",
+      "symbol": "Hub/symbols/clock.svg",
+      "states": [
+        "finished"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "p-0001",
+      "name": "Corvus",
+      "state": "active",
+      "draft": false,
+      "vault": "Hub",
+      "status_note": null,
+      "folder": ".",
+      "code": null,
+      "github": null,
+      "numbers": [],
+      "agents": [],
+      "home": {
+        "building": "corvus",
+        "tower": 0,
+        "side": 0,
+        "floor": 1
+      },
+      "symbol": "Hub/symbols/corvigilium-eye.svg"
+    },
+    {
+      "id": "p-0002",
+      "name": "Math",
+      "state": "active",
+      "draft": false,
+      "vault": "School",
+      "status_note": null,
+      "folder": "Subjects/Math",
+      "code": null,
+      "github": null,
+      "numbers": [],
+      "agents": [],
+      "home": {
+        "building": "school",
+        "tower": 0,
+        "side": 0,
+        "floor": 1
+      },
+      "symbol": "Hub/symbols/sum.svg"
+    },
+    {
+      "id": "p-0003",
+      "name": "History",
+      "state": "active",
+      "draft": false,
+      "vault": "School",
+      "status_note": null,
+      "folder": "Subjects/History",
+      "code": null,
+      "github": null,
+      "numbers": [],
+      "agents": [],
+      "home": {
+        "building": "school",
+        "tower": 0,
+        "side": 1,
+        "floor": 1
+      },
+      "symbol": "Hub/symbols/book.svg"
+    },
+    {
+      "id": "p-0004",
+      "name": "Example project",
+      "state": "active",
+      "draft": false,
+      "vault": "Hub",
+      "status_note": "Projects/Example project.md",
+      "folder": null,
+      "code": null,
+      "github": null,
+      "numbers": [],
+      "agents": [],
+      "home": {
+        "building": "games",
+        "tower": 0,
+        "side": 0,
+        "floor": 1
+      },
+      "symbol": "Hub/symbols/jump.svg"
+    },
+    {
+      "id": "p-0005",
+      "name": "Second project",
+      "state": "active",
+      "draft": false,
+      "vault": "Hub",
+      "status_note": "Projects/Second project.md",
+      "folder": null,
+      "code": null,
+      "github": null,
+      "numbers": [],
+      "agents": [],
+      "home": {
+        "building": "apps",
+        "tower": 0,
+        "side": 0,
+        "floor": 1
+      },
+      "symbol": "Hub/symbols/leaf.svg"
+    },
+    {
+      "id": "p-0006",
+      "name": "Finished project",
+      "state": "finished",
+      "draft": false,
+      "vault": "Hub",
+      "status_note": "Projects/Finished project.md",
+      "folder": null,
+      "code": null,
+      "github": null,
+      "numbers": [],
+      "agents": [],
+      "home": {
+        "building": "apps",
+        "tower": 0,
+        "side": 1,
+        "floor": 1
+      },
+      "symbol": "Hub/symbols/clock.svg"
+    }
+  ],
+  "lastProjectId": 6,
+  "updated": "2026-12-27"
+}

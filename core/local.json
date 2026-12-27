@@ -1,0 +1,17 @@
+{"tested": "2026-12-27", "rows": [
+ {"what": "Free requests about files, days, programs and the PC", "how": "model", "model": "qwen3.5:9b", "result": "38 of 40", "limits": "About 6 seconds each"},
+ {"what": "Everyday jobs", "how": "model", "model": "qwen3.5:9b", "result": "32 of 33", "limits": "Long letters are the weak spot"},
+ {"what": "Answers from your notes and talks", "how": "model", "model": "qwen3.5:9b", "result": "28 of 30", "limits": "It says \"I don't know\" when nothing is there (10 of 10), and now and then rests on the wrong note"},
+ {"what": "Finding notes, files and earlier talks", "how": "code", "model": "", "result": "The right note is among the first eight for 29 of 30", "limits": ""},
+ {"what": "Added files and pictures", "how": "model", "model": "qwen3.5:9b", "result": "7 of 7 with files, 15 of 15 with pictures", "limits": "Of a very long file it reads the parts that fit the question. Scanned PDF pages aren't read"},
+ {"what": "Word, PowerPoint and Excel files", "how": "model", "model": "qwen3.5:9b", "result": "4 of 4", "limits": "Making and checking the file is ordinary code. Changing a file somebody else made can lose special layout"},
+ {"what": "Pages, charts, diagrams and small apps", "how": "model", "model": "qwen3.5:9b", "result": "2 of 3", "limits": "Small ones. A bigger app is better with Claude"},
+ {"what": "Using the mouse and keyboard for you", "how": "model", "model": "qwen3.5:9b", "result": "17 of 20", "limits": "Together with GUI-Owl. About 16 seconds each, practice tasks only"},
+ {"what": "Work on project code by agents", "how": "model", "model": "qwen3.5:9b", "result": "", "limits": "Small, clear changes. Hard or large work needs Claude"},
+ {"what": "Several agents at once", "how": "model", "model": "qwen3.5:9b", "result": "Three agents on one task: all parts right in about two minutes", "limits": "They share one graphics card, so only long work gets done sooner"},
+ {"what": "Looking up pages on the web", "how": "model", "model": "qwen3.5:9b", "result": "", "limits": "Needs the internet. The researcher agent, which searches by itself for long, needs Claude"},
+ {"what": "Hearing and speaking", "how": "code", "model": "", "result": "", "limits": "Own small models on the processor, never sent anywhere"},
+ {"what": "Calendar, reminders, music, volume, windows", "how": "code", "model": "", "result": "", "limits": "Shared calendars need the internet"},
+ {"what": "Job status, pause, stop, what I did, undo and backup", "how": "code", "model": "", "result": "", "limits": ""},
+ {"what": "Long or hard thinking", "how": "cloud", "model": "", "result": "", "limits": "A local model tries, but Claude is clearly better. Auto uses Claude for it unless Local only is on"}
+]}

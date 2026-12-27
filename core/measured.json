@@ -1,0 +1,9 @@
+{
+ "qwen3.5:9b": {
+  "good": 38,
+  "count": 40,
+  "middle": 5.9,
+  "unasked": 0,
+  "takes_over": "17 of 20 together with GUI-Owl, 7 of 20 alone"
+ }
+}
