@@ -133,7 +133,7 @@ class Talk(RouteWorld):
     def test_heavy_clicks_wait(self):
         for line in ('uid=e1 a "Delete account" href="https://example.com/delete?confirm=1"', 'uid=e1 button "Install"', 'uid=e1 button "Upload"', 'uid=e1 a "Go on" href="https://example.com/unsubscribe"'):
             did = []
-            w = browser.Work("look", self.db, browser.Page(lambda tool, given: did.append(tool) or line))
+            w = browser.Work("look", self.db, browser.Page(lambda tool, given: did.append(tool) or (">[0] A page (https://example.com/)" if tool == "list_pages" else line)))
             with mock.patch.object(browser.web, "_open_to", lambda a: None):
                 w.use("open", {"address": "example.com"})
                 w.use("click", {"uid": "e1"})

@@ -16,10 +16,12 @@ uid=e6 button "Show more"'''
 
 class Pretend:
     def __init__(self):
-        self.did = []
+        self.did, self.at = [], "https://example.com/a_(b)"
 
     def __call__(self, tool, given):
         self.did.append((tool, given))
+        if tool == "list_pages":
+            return f"1 pages (selected: 0)\n>[0] Shop (sale) ({self.at})"
         return SHOP if tool == "take_snapshot" else "ok"
 
 
@@ -34,7 +36,7 @@ class BrowserTest(RouteWorld):
         return w
 
     def acted(self):
-        return [t for t, _ in self.site.did if t not in ("take_snapshot", "navigate_page")]
+        return [t for t, _ in self.site.did if t not in ("take_snapshot", "navigate_page", "list_pages")]
 
     def test_clicks_and_searches(self):
         w = self.work()
@@ -59,8 +61,18 @@ class BrowserTest(RouteWorld):
         self.assertIn("Refused", w.use("fill", {"uid": "e3", "text": "hello"}))
         for address in ("http://example.com", "https://192.168.1.1", "https://localhost/x", "file:///c:/x"):
             got = w.use("open", {"address": address})
-            self.assertTrue("Refused" in got or "duckduckgo" in str(self.site.did[-2:]), address)
+            self.assertTrue("Refused" in got or "duckduckgo" in str(self.site.did[-3:]), address)
         self.assertEqual(self.acted(), [])
+
+    def test_a_site_cant_send_it_into_the_home_network(self):
+        for at in ("https://192.168.1.1/admin", "http://localhost:11434/api/tags", "https://router.local/", "file:///C:/Users", "nothing here"):
+            w = self.work()
+            self.site.at = at
+            self.site.did.clear()
+            for tool, given in (("open", {"address": "https://example.com"}), ("click", {"uid": "e1"}), ("text", {})):
+                w.page.lines = {"e1": 'uid=e1 a "Learn more" href="https://example.com/more"'}
+                self.assertIn("Refused", w.use(tool, given), (at, tool))
+            self.assertFalse([t for t, _ in self.site.did if t in ("take_snapshot", "get_page_text")], at)
 
     def test_a_question_only_opens_links(self):
         w = self.work(looks_only=True)

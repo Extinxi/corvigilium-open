@@ -36,3 +36,4 @@ Each build was tried before the next one began.
 | 29 | Code window | Files, search, Git, a terminal, and changes side by side |
 | 30 | All of it read again | Every file looked through for faults, unused parts and old versions. What was found is under Safety in [PROBLEMS.md](PROBLEMS.md), and every public function got a line that says what it is for |
 | 31 | Groups | Rules for when work gets one agent or several, and groups you can see in the universe. Every button and setting gone through |
+| 32 | Safety against known mistakes | Checked against the usual holes in apps written with AI. See [SECURITY.md](../SECURITY.md) |

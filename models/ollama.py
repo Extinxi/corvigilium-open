@@ -74,6 +74,17 @@ def ask(path: str, body: dict | None = None, timeout: float = 10) -> dict:
         return json.load(r)
 
 
+def open_to_others() -> bool:
+    """Whether other devices can reach Ollama on this PC. It has no password, so then anyone on the same network can use it, read
+    along in the models' rules and delete models. Ollama itself listens to this PC only, unless OLLAMA_HOST says something else."""
+    import ipaddress
+
+    import psutil
+    port = int(URL.rpartition(":")[2])
+    return any(c.status == psutil.CONN_LISTEN and c.laddr.port == port and not ipaddress.ip_address(c.laddr.ip.split("%")[0]).is_loopback
+               for c in psutil.net_connections("tcp"))
+
+
 def installed() -> list[dict]:
     """The models on this PC, as Ollama lists them."""
     return ask("/api/tags")["models"]

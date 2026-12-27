@@ -27,6 +27,8 @@ class Site:
             self._go(given["url"])
         elif tool == "take_snapshot":
             return "Snapshot of " + self.at + "\n" + "\n".join(self._line(t) for t in self.things)
+        elif tool == "list_pages":
+            return f"1 pages (selected: 0)\n>[0] A page ({self.at})"
         elif tool == "get_page_text":
             return "\n".join(t["name"] for t in self.things)[:given.get("maxLength", 7000)]
         elif tool == "click_by_uid":

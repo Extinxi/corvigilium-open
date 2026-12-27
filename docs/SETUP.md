@@ -86,9 +86,10 @@ Optional, for tasks on web pages. It needs Node.js and Firefox or Zen, and uses 
 ```powershell
 $to = "$env:LOCALAPPDATA\Corvigilium\tools\browser"
 New-Item -ItemType Directory -Force $to
-npm install --prefix $to "@mozilla/firefox-devtools-mcp@0.11.0"
+'{"private":true,"dependencies":{"@mozilla/firefox-devtools-mcp":"0.11.0"},"overrides":{"ws":"8.23.4","@modelcontextprotocol/sdk":"1.32.3","@hono/node-server":"2.2.0"}}' | Set-Content "$to\package.json" -Encoding ascii
+npm install --prefix $to
 ```
-It runs without a window and with a profile of its own. Nothing from your own browser is used.
+The `overrides` replace three parts that had known security holes with the versions where they are closed. It runs without a window and with a profile of its own. Nothing from your own browser is used.
 
 ## 6. Claude
 This copy has no Claude sign-in. [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) don't let other developers offer a claude.ai login in their own apps. The local models do the work. The code that talks to Claude is still here to read.

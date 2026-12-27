@@ -431,6 +431,18 @@ def main(arguments):
     bridge._restart, bridge._quit, bridge._window = restart, screen.quit, screen.do
     bridge._notify = lambda text: screen.post(lambda: screen.tray and screen.tray.notify("Corvus", text))
 
+    def look_for_open_door():
+        from models import ollama
+        try:
+            if ollama.open_to_others():
+                bridge._engine_problem("Ollama", PermissionError("other devices can reach it"))
+                bridge._notify("Other devices on your network can use Ollama on this PC. Remove OLLAMA_HOST from Windows' environment variables, or turn off “Expose Ollama to the network” in its settings")
+        except Exception as e:
+            bridge._engine_problem("Ollama's door", e)
+    door = threading.Timer(60, look_for_open_door)  # when Ollama has had time to start
+    door.daemon = True
+    door.start()
+
     def answer(text, part):
         r = bridge._spoken(text, part)
         if not r["ok"]:

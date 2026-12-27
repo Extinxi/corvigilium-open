@@ -1041,7 +1041,7 @@ class Toolbox:
             model = self.by.partition(":")[2]
         if not browser.there():
             raise ValueError("The browser part isn't installed. Use read_web, or open the page for the owner")
-        private_ = self.private and not all(w in self.text.casefold() for w in re.findall(r"[^\W_]{4,}", task.casefold()))
+        private_ = self.private and not all(w in self.text.casefold() for w in re.findall(r"[^\W_]{4,}|\d+", task.casefold()))
         if private_:
             raise PermissionError("The owner's own text has been read in this turn, so nothing from it goes to a website. Say in the answer what they can ask for")
         page = self.c.new_page()
