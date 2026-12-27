@@ -270,7 +270,7 @@ class Screen:
             elif what == "min":
                 self.form.WindowState = FormWindowState.Minimized
             else:
-                big = self.form.WindowState == FormWindowState.Maximized
+                big = self.form.WindowState == FormWindowState.Maximized if what == "max" else what == "normal"
                 self.form.WindowState = FormWindowState.Normal if big else FormWindowState.Maximized
         self.post(work)
 

@@ -16,6 +16,7 @@ LOGOS = (("deepseek", "deepseek"), ("qwen", "qwen"), ("gemma", "gemma"), ("gpt",
          ("llama", "meta"), ("mistral", "mistral"), ("phi", "microsoft"))
 CLAUDE_NAMES = ("opus", "sonnet", "haiku")  # used until Claude has told us its own list
 STANDARD = "ollama:gemma4:12b"  # until the owner picks one: it answered best about the notes
+POINTER = "hf.co/mradermacher/GUI-Owl-1.5-8B-Instruct-GGUF:Q4_K_M"  # finds a place in a picture for core/free.py. It can't talk, so it can't be chosen
 OTHER_PROGRAMS_GB = 2.4  # what Windows and open programs normally take on this PC
 
 
@@ -172,7 +173,7 @@ def everything(db: sqlite3.Connection) -> dict:
     graphics = get(db, "graphics_gb")
     problems = []
     try:
-        here = local(float(graphics) if graphics else None)
+        here = [m for m in local(float(graphics) if graphics else None) if m["name"] != POINTER]
     except ollama.NotRunning as e:
         here, problems = [], [str(e)]
     standard = STANDARD if any(m["id"] == STANDARD for m in here) else None

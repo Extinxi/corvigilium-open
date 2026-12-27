@@ -71,4 +71,6 @@ Voice, Claude and your own vaults: [docs/SETUP.md](docs/SETUP.md).
 - Web pages open in your usual browser, and "pause" and "next" work with whatever plays in Windows. The cards for Liner (music) and Zen Browser in `apps/cards.json` are examples of how a program gets commands of its own.
 - It runs on local models. This copy has no Claude sign-in, because Anthropic doesn't let other developers offer one.
 
+Two sister projects: [Vestigium](https://github.com/Extinxi/vestigium) is the small version that runs inside Claude Code and Codex, and [Spatium](https://github.com/Extinxi/spatium-zen) is the same look for Zen Browser.
+
 Free for your own use. See [LICENSE.md](LICENSE.md) and [CREDITS.md](CREDITS.md).

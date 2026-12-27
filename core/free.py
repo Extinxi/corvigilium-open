@@ -17,7 +17,7 @@ from . import calendar, groups, loop, manner, memory, ocr, paths, plain, recall,
 STEPS, SECONDS = 16, 150
 CONTEXT, ROOM = 16384, 26_000
 TAKES_OVER = "qwen3.5:9b"  # plans what the mouse does. tools/try_takeover.py: alone 7 of 20, GUI-Owl alone 8, both sharing the work 12
-POINTS_WITH = "hf.co/mradermacher/GUI-Owl-1.5-8B-Instruct-GGUF:Q4_K_M"  # finds the exact place in the picture
+POINTS_WITH = catalog.POINTER  # finds the exact place in the picture
 ASKS = re.compile(r"\W*(?:(?:hey|hi|ok|okay|so|and|but|corvus|please|um+|uh+)\b\W*)*(?:(?:until|till|since|from|by|between|for|in|on|at|to|with|of|about|during|after|before|under) (?=(?:what|which|whom?|whose|when|how|where)\b))?(?:what(?:'?s|s| is| are)?|which|who(?:se|'s)?|how|why|when|where|(?:is|are|am|was|were|does|did|has|had|should)|(?:do|have) (?:i|you|we|they|my|any|it)|can i|could i|may i|will i|tell me|do you)\b", re.I)
 _VERB = (r"(?:turn(?! out)|set|make|put|play|pause|stop|start|open|close|move|delete|remove|rename|create|copy|lock|mute|add|change|bring|empty|press|click|take|write|save|remember|remind|schedule|cancel|sort|organi[sz]e|tidy|clean|fix|merge|combine"
          r"|convert|unpack|unzip|zip|resize|shrink|send|replace|get rid|throw|download|install|build|edit|update|fill|swap|split|rotate|crop|compress|connect|disconnect|print|order|buy|book|call|mail|email|post|publish|pay)")

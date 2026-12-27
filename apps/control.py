@@ -95,7 +95,7 @@ class Control(PC):
         if not w:
             return Result(False, "I can't see Liner's list of playlists. Is it open and signed in?")
         saved = self._saved(w)
-        name = re.sub(r" (?:on|in) (?:liner|linear)$", "", name, flags=re.I)
+        name, artist = (re.sub(r" (?:on|in|inside|from|with)(?: of)?(?: the)? (?:liner|linear)(?: app)?$", "", x, flags=re.I) for x in (name, artist))
         if not name or cards.plain(name) in ("music", "my music", "some music", "a playlist", "my playlist", "something"):
             return Result(False, "Which playlist?", list(dict.fromkeys(x.name for x in saved))[:8], waits="name")
         wanted = [name] + ([f"{name} from {artist}", f"{name} by {artist}"] if artist else [])

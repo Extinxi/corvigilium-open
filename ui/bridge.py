@@ -198,7 +198,7 @@ class Bridge:
     @answers
     def window_do(self, what: str):
         """The three buttons at the top of the page, because the window has no title bar. Close only hides it."""
-        if what not in ("min", "max", "close"):
+        if what not in ("min", "max", "close", "full", "normal"):
             raise ValueError("The window can't do that")
         self._window(what)
 

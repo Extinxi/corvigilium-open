@@ -23,7 +23,7 @@ APP = Path(__file__).resolve().parent.parent
 ELSEWHERE = re.compile(r"\b(?:guard|permissions?|safety|security|rules?|access|passwords?|sign-?in|commands?|agents?|models?|database|memory)\b", re.I)
 TESTS = [("test_added", "test_code", "test_works", "test_team", "test_apps", "test_better", "test_bridge", "test_browser", "test_calendar", "test_control", "test_db_log", "test_engine", "test_files", "test_guard"),
          ("test_connect", "test_crew", "test_free", "test_groups", "test_safety", "test_everyday", "test_first", "test_always", "test_turn", "test_helps", "test_jobs", "test_manner", "test_meaning", "test_memory", "test_models", "test_names", "test_paused", "test_pc", "test_private_topics", "test_recall", "test_registry_index"),
-         ("test_research", "test_reviewed", "test_route", "test_screen", "test_shared", "test_starter", "test_takeover", "test_tasks", "test_truth", "test_voice", "test_watchme", "test_when", "test_work")]  # the other two need folders the box can't reach
+         ("test_research", "test_plainly", "test_reviewed", "test_route", "test_screen", "test_shared", "test_starter", "test_takeover", "test_tasks", "test_truth", "test_voice", "test_watchme", "test_when", "test_work")]  # the other two need folders the box can't reach
 # In the box, the folders Python makes for tests would be closed to the box itself.
 START = "import os,sys,unittest;m=os.mkdir;os.mkdir=lambda p,mode=511,**k:m(p,**k);unittest.main(module=None,argv=sys.argv)"
 _IMPORTS = {"re", "datetime", "math", "string", "collections", "itertools", "unicodedata", "dataclasses", "zoneinfo", "typing", "unittest"}

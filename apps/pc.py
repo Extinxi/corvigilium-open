@@ -729,7 +729,7 @@ class PC:
         if not program or program in CLOSED:
             return None, Result(False, f"I never use the buttons in {name}")
         if program in WEB:
-            return None, Result(False, "I can search and open pages in the browser, but I don't press things on web pages")
+            return None, Result(False, "I don't press things on web pages by myself. Say “take over and press” and what to press, then I use your mouse for it")
         return window, name
 
     def _pc_press(self, button, app=""):

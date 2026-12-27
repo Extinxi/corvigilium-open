@@ -14,7 +14,7 @@ from apps.control import Control
 from models import catalog, claude, ollama
 from sources import notes as note_text
 
-from . import added, better, calendar, checkup, clash, db, documents, english, figures, free, groups, guard, hands, helps, inbox, index, jobs, keep, log, manner, memory, orders, own, paths, private, recall, record, registry, research, said, screen, shared, starter, skills, study, tasks, team, tools, topics, truth, watchme, ways, when, works
+from . import added, better, calendar, checkup, clash, db, documents, english, figures, free, groups, guard, hands, helps, inbox, index, jobs, keep, log, manner, memory, orders, own, paths, plainly, private, recall, record, registry, research, said, screen, shared, starter, skills, study, tasks, team, tools, topics, truth, watchme, ways, when, works
 from .plain import only_told
 
 YES = {"yes", "yes please", "yes do it", "do it", "go ahead"}
@@ -177,7 +177,7 @@ class Reply:
     steps: list[str] = field(default_factory=list)  # what the model did, to see why it answered so
 
 
-class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Starter, free.Free):
+class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Starter, free.Free):
     """One talk with the owner: takes each sentence, does or answers it, and remembers what "that" may point back to."""
     def __init__(self, db: sqlite3.Connection, programs, clock=time.monotonic, control=None):
         self.control = control or Control(programs)
@@ -234,13 +234,13 @@ class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Sta
         self.number = said.save(self.db, "you", text, secretly=self.private)
         better.corrected(self.db, text, self.number)
         clock = time.monotonic()
-        text = CALLED.sub("", text) or text
+        text = plainly.heard(CALLED.sub("", text) or text, bool(self.waiting))
         free = bool(english.ANOTHER.search(text))  # "how do I say hello in Russian" may have some in it
         self.did, before = set(), record.last_change(self.db)
         draft = truth.draft(text)
         if part:  # nothing is shown or spoken before it has been checked
             self.part = truth.Stream(lambda so_far: part(so_far) if free or english.is_english(so_far) else None, lambda: self.did, draft)
-        reply = self._manner(text) or self._topic(text) or self._figures(text) or self._vault(text) or self._new_project(text) or self._with_files(text, claude) or (self._cloud(self._claude_model(), text) if claude else self._answer(text, spoken))
+        reply = self._at_once(text) or self._manner(text) or self._topic(text) or self._figures(text) or self._vault(text) or self._new_project(text) or self._with_files(text, claude) or (self._cloud(self._claude_model(), text) if claude else self._answer(text, spoken))
         own = reply.by in (None, "command") or reply.made
         if not free and not own and not english.is_english(reply.text):
             reply.text = self._in_english(reply)
@@ -1472,6 +1472,7 @@ class Corvus(added.Added, keep.Keep, topics.Topics, figures.Figures, starter.Sta
 
     def _app_command(self, app, name, slots, asked=None, question=None):
         """Through the guard, with the level on the card. `asked` is the number of the question that got a yes."""
+        self.last_app = (app, self.clock())
         command = self._command(cards.Match(app, name))
         leaves = bool(command.get("leaves_pc"))
         level = command["level"]

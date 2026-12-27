@@ -113,8 +113,22 @@ def is_private(entry: dict) -> bool:
 
 def names_private(db: sqlite3.Connection, text: str) -> bool:
     """Whether a text has the title of a private entry in it, so that the text is private too."""
-    low = text.casefold()
-    return any(r["title"].casefold() in low for r in db.execute("SELECT DISTINCT title FROM calendar WHERE details LIKE ?", (f"{PRIVATE}%",)))
+    low, said = text.casefold(), telling(text)
+    for r in db.execute("SELECT DISTINCT title FROM calendar WHERE details LIKE ?", (f"{PRIVATE}%",)):
+        same = said & telling(r["title"])
+        if r["title"].casefold() in low or len(same) > 1 or same and ABOUT_DAYS.search(text):
+            return True
+    return False
+
+
+ABOUT_DAYS = re.compile(r"\b(?:calendar|routines?|schedule|entry|entries|appointments?|plans?|today|tomorrow|tonight|week|weekly|daily|every|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b", re.I)
+COMMON = set("the and then with from for after before every day days week morning evening night time easy hard long short new old my your this that not have has had was were are what when where which who how can could would will "
+             "today tomorrow calendar routine schedule entry remove take away add put get make just only because more one two three first last work part look about into out off all any it's its don't".split())
+
+
+def telling(text: str) -> set[str]:
+    """The words that say what an entry is about: "Easy walk, then swim" is walk and swim."""
+    return {w for w in re.findall(r"[^\W\d_]{3,}", text.casefold()) if w not in COMMON}
 
 
 def _own(db, uid):

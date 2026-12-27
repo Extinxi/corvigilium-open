@@ -805,13 +805,23 @@ class Toolbox:
         """The calendar as this model may see it: Claude doesn't get what belongs to a private topic."""
         return [e for e in calendar.between(self.c.db, first, last) if not (self.by.startswith("claude:") and calendar.is_private(e))]
 
+    def _hidden(self, first, last):
+        """Told to Claude, so it never says that something isn't there when it only isn't shown to it."""
+        n = len({e["uid"] for e in calendar.between(self.c.db, first, last)} - {e["uid"] for e in self._entries(first, last)})
+        return f"\n({n} more belong to a private topic and aren't shown to you. Never say that they aren't there. Say that you can't see private entries, and that a model on this PC can: choose one at the top)" if n else ""
+
     def calendar(self, do, title="", day="", time="", end_time="", new_title="", to_day="", repeats="", remind_minutes=None):
         db, today = self.c.db, datetime.now(ZoneInfo(calendar.ZONE)).date()
         if do == "show":
             first = date.fromisoformat(day) if day else today
             last = date.fromisoformat(to_day) if to_day else first if day else first + timedelta(days=60)
-            rows = [e for e in self._entries(first, last) if not title or title.casefold() in e["title"].casefold()]
-            return "\n".join(f"{_day(e['starts'])}{' to ' + e['ends'][11:16] if e.get('ends') and len(e['ends']) > 10 else ''}: {e['title']}" for e in rows[:60]) or f"Nothing in the calendar from {first} to {last}"
+            every = self._entries(first, last)
+            rows = [e for e in every if not title or title.casefold() in e["title"].casefold()]
+            near = "" if rows or not title else f"Nothing is called {title}. These share a word with it:\n"
+            if near:
+                rows = [e for e in every if calendar.telling(title) & calendar.telling(e["title"])]
+            hidden = self._hidden(first, last)
+            return (near if rows else "") + ("\n".join(f"{_day(e['starts'])}{' to ' + e['ends'][11:16] if e.get('ends') and len(e['ends']) > 10 else ''}: {e['title']}" for e in rows[:60]) or f"Nothing in the calendar{f' like {title}' if title else ''} from {first} to {last}") + hidden
         if self.question:
             raise PermissionError("The owner only asked a question, so nothing is changed. Answer it")
         if do == "add":
@@ -825,7 +835,7 @@ class Toolbox:
             uid = calendar.add(db, title, starts, f"{day}T{_clock(end_time)}" if end_time and time else None, repeats={"day": "FREQ=DAILY", "week": "FREQ=WEEKLY", "year": "FREQ=YEARLY"}.get(repeats),
                                remind_minutes=int(remind_minutes) if remind_minutes is not None and time else None)
             return self._did(f"In the calendar: {calendar.get(db, uid)['title']}, {_day(calendar.get(db, uid)['starts'])}{f', every {repeats}' if repeats in ('day', 'week', 'year') else ''}")
-        e = self._entry(title, day)
+        e = self._entry(title, day, do == "remove")
         if do == "remove":
             calendar.remove(db, e["uid"], e["starts"] if e.get("repeats") and day else None)
             return self._did(f"Removed {e['title']}, {_day(e['starts'])}")
@@ -864,7 +874,7 @@ class Toolbox:
             end_time = end_time or (f"{own.until:%H:%M}" if own.until else "")
         return day, time, end_time, repeats
 
-    def _entry(self, title, day):
+    def _entry(self, title, day, do_remove=False):
         if not title:  # the owner's own sentence may name it
             title = next((e["title"] for e in self._entries(datetime.now().date(), datetime.now().date() + timedelta(400)) if e.get("source") == "own" and e["title"].casefold() in self.text.casefold()), "")
         if not title:
@@ -878,6 +888,13 @@ class Toolbox:
             if e.get("source") == "own" and e["uid"] not in seen and title and (title.casefold() in e["title"].casefold() or e["title"].casefold() in title.casefold()):
                 seen.add(e["uid"])
                 rows.append(e)
+        if not rows:  # "the morning jog" is the only entry with a jog in it
+            for e in self._entries(first, last):
+                if e.get("source") == "own" and e["uid"] not in seen and calendar.telling(title) & calendar.telling(e["title"]):
+                    seen.add(e["uid"])
+                    rows.append(e)
+            if len(rows) == 1 and do_remove:
+                raise ValueError(f"No entry is called {title}. The nearest is {rows[0]['title']}, {_day(rows[0]['starts'])}. Give that title if it is the one, or new_title to take away only a part of it")
         if len(rows) != 1:
             raise ValueError("More than one fits: " + "; ".join(f"{e['title']} {_day(e['starts'])}" for e in rows[:6]) + ". Give the day too" if rows else f"There is no entry called {title} of our own. Use do=show to see them")
         return rows[0]
