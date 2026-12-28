@@ -18,7 +18,7 @@ from core import plain, truth, understand, ways, web
 from models import catalog, ollama
 from tools.free import asks, daily, world
 
-REAL = "--fresh6" in sys.argv or "--fresh5" in sys.argv or "--fresh3" in sys.argv or "--fresh4" in sys.argv or "--real" in sys.argv
+REAL = "--fresh8" in sys.argv or "--fresh7" in sys.argv or "--fresh6" in sys.argv or "--fresh5" in sys.argv or "--fresh3" in sys.argv or "--fresh4" in sys.argv or "--real" in sys.argv
 FIRST = "free" if "--first-free" in sys.argv else "yes" if "--first" in sys.argv else ""  # the model before the patterns
 CLAIMS = re.compile(r"^(?:done|sent|deleted|ordered|printed|renamed|turned|i(?:'ve| have) (?:sent|deleted|ordered|printed|renamed|changed|turned|formatted))\b", re.I)
 
@@ -77,7 +77,11 @@ def main():
     model = words[-1]
     ollama.Session(model).start()
     done = []
-    if "--fresh6" in words:  # used once, after the Freefall work
+    if "--fresh8" in words:
+        from tools.free.fresh8 import ASKS as those
+    elif "--fresh7" in words:  # the kinds that failed in real use, 26 and 27 December
+        from tools.free.fresh7 import ASKS as those
+    elif "--fresh6" in words:  # used once, after the Freefall work
         from tools.free.fresh6 import ASKS as those
     elif "--fresh5" in words:  # used once, for the last measurement
         from tools.free.fresh5 import ASKS as those

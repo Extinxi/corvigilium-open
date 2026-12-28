@@ -12,7 +12,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from core import backup, better, calendar, checkup, connect, crew, db, files, groups, guard, hands, helps, index, jobs, log, memory, orders, own, paths, plain, record, registry, said, screen, shared, tasks, team, truth, understand, version, worker, works
+from core import backup, better, calendar, checkup, connect, crew, db, files, groups, guard, hands, helps, index, jobs, log, memory, orders, own, paths, plain, plainly, record, registry, said, screen, shared, tasks, team, truth, understand, version, worker, works
 from core.route import Corvus
 from models import catalog, claude, ollama
 
@@ -340,7 +340,7 @@ class Bridge:
         if not text.strip() and not how.get("files"):
             raise ValueError("Write something first")
         if not self._talk.acquire(blocking=False):
-            if text.strip(" .!").casefold() == "stop":
+            if plainly.stops(text, busy=True):
                 self._corvus.stop()
                 return {"text": "Stopped", "by": "command"}
             raise RuntimeError("I'm still answering. Say stop if I should stop")
@@ -388,7 +388,7 @@ class Bridge:
     def _spoken(self, text, part=None):
         """What was heard, on its way to an answer. Called by voice/talk.py, not by the window."""
         if not self._talk.acquire(blocking=False):  # a written request is running
-            if text.strip(" .!").casefold() == "stop":
+            if plainly.stops(text, busy=True):
                 self._corvus.stop()
             self._talk.acquire()
         try:

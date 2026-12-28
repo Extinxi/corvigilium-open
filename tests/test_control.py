@@ -3,7 +3,7 @@ from unittest import mock
 
 from apps import cards, run
 from apps.control import Control
-from core import route
+from core import route, understand
 from models import catalog
 from tests.test_apps import FakePC
 from tests.test_route import RouteWorld
@@ -122,6 +122,13 @@ class LinerTest(ControlWorld):
         self.assertEqual(field.value, "")
         self.assertIn("can't find", self.say("play qwertyuiop").text)  # the owner's own words are the order
         self.assertEqual(field.value, "qwertyuiop")
+
+    def test_the_list_is_folded_in(self):
+        """No playlist can be seen, but the search is there, so a song is still looked for."""
+        self.window.things["link"], self.window.things["field"] = [], [Thing("Search")]
+        self.assertIn("I can't find Harbour", self.say("play Harbour").text)
+        self.window.things["field"] = []
+        self.assertIn("I can't see Liner's list", self.say("play Harbour").text)
 
     def test_pause_next_and_when_nothing_plays(self):
         self.assertEqual(self.say("continue", ("answer", "go on")).text, "go on")

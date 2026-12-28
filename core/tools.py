@@ -23,7 +23,7 @@ from apps import names
 
 from models import catalog, ollama
 
-from . import browser, calendar, charts, connect, crew, documents, files, groups, guard, hands, ocr, orders, paths, plain, private, recall, record, registry, research, said, screen, skills, study, tasks, team, truth, understand, watchme, ways, when, works
+from . import browser, calendar, charts, connect, crew, documents, files, groups, guard, hands, ocr, orders, paths, plain, plainly, private, recall, record, registry, research, said, screen, skills, study, tasks, team, truth, understand, watchme, ways, when, works
 from .hands import Hands
 from .guard import MOVED, Action, Scope
 
@@ -56,6 +56,7 @@ PARTS = ((re.compile(r"\bhalf (?:of )?(?:what|as|the (?:volume|brightness|light)
          (re.compile(r"\b(?:twice|two times) (?:as|what|the)\b|\bdoubl(?:e|ing) (?:the|my|what)\b", re.I), 2))
 OWN_FILE = re.compile(r"\b(?:my|the|this|that) (?:[\w'-]+ ){0,4}?(?:notes?|essay|file|document|list|report|letter|text|sheet|homework|budget|contacts?|recipe|script|story)\b", re.I)  # something that is there already
 # Deleting needs a word for it from the owner. A model once put a zip in the Recycle Bin after unpacking it, unasked.
+TIME_SAID = re.compile(rf"\d|\b(?:at one|one o'?clock|{'|'.join(n for n in (*when.NUMBERS, *when.TENS) if n != 'one')}|noon|midday|midnight|half|quarter|hours?|minutes?|o'?clock|mornings?|afternoons?|evenings?|nights?|tonight|now|later|earlier|before|after|same time|lunch|dinner|breakfast|time)\b", re.I)
 DELETES = re.compile(r"\b(?:delet\w*|remov\w*|clean\w*|clear\w*|get rid|throw|trash|bin|empty|free up|duplicates?|doubles?|twice|copies|one of each|tidy|replac\w*|erase|wipe|drop|toss|discard|instead of|slett\w*|fjern\w*|kast\w*|rydd\w*)\b", re.I)
 MY_VIDEO = re.compile(r"\bmy (?:[\w'-]+ ){0,4}?(?:video|movie|film|clip|recording)s?\b", re.I)
 site_said = lambda text: re.search(r"\b(?:youtube|online|web|internet|netflix|twitch|tiktok)\b", text, re.I)
@@ -830,6 +831,8 @@ class Toolbox:
             if not title or not day:
                 raise ValueError("title and day are needed")
             day, time, end_time, repeats = self._own_words(day, time, end_time, repeats)
+            if time and not self._time_known():
+                time = end_time = ""  # nobody said when, so it is for the whole day
             starts = f"{date.fromisoformat(day)}{'T' + _clock(time) if time else ''}"
             same = [e for e in self._entries(date.fromisoformat(day), date.fromisoformat(day)) if e["title"].casefold() == title.casefold() and e["starts"][:len(starts)] == starts]
             if same:
@@ -861,16 +864,24 @@ class Toolbox:
         now = calendar.get(db, e["uid"])
         return self._did(f"{e['title']} is now {now['title']}, {_day(now['starts'])}{' to ' + now['ends'][11:16] if new.get('ends') else ''}")
 
+    def _time_known(self):
+        """Whether a time of day was said, now or just before, or can have been read somewhere. A model likes to make one up."""
+        talk = [self.text, *(r["text"] for r in self.c._before()[-6:] if r["who"] == "you")]
+        return any(TIME_SAID.search(t) for t in talk) or bool(getattr(self.c, "file_text", "")) or any(ok and n not in ("calendar", "pc", "open") for n, _, ok, _ in self.calls)
+
     def _own_words(self, day, time, end_time, repeats):
         """A model may lose the time or count to the wrong day. The owner's own sentence decides, when it names only one and this is the first entry."""
-        own = when.find(self.text, datetime.now(ZoneInfo(calendar.ZONE)).replace(tzinfo=None))
+        text = self.text
+        if plainly.agrees(text):  # "do that": the day stands in what was said just before
+            text = next((r["text"] for r in reversed(self.c._before()) if r["who"] == "you" and not plainly.agrees(r["text"])), text)
+        own = when.find(text, datetime.now(ZoneInfo(calendar.ZONE)).replace(tzinfo=None))
         if not own or any(n == "calendar" and g.get("do") == "add" and ok for n, g, ok, _ in self.calls):
             return day, time, end_time, repeats
-        days = list(when.DAY.finditer(self.text))
-        if len(days) == 1 and not re.search(r"\b(?:after|before|from)\W*$", self.text[:days[0].start()], re.I):
+        days = list(when.DAY.finditer(text))
+        if len(days) == 1 and not re.search(r"\b(?:after|before|from)\W*$", text[:days[0].start()], re.I):
             day = own.day.isoformat()
             repeats = {"FREQ=DAILY": "day", "FREQ=WEEKLY": "week", "FREQ=YEARLY": "year"}.get(own.repeats, repeats)
-        if own.at and len(when.AT.findall(self.text)) + len(when.FROM.findall(self.text)) + len(when.BARE.findall(self.text)) == 1:
+        if own.at and len(when.AT.findall(text)) + len(when.FROM.findall(text)) + len(when.BARE.findall(text)) == 1:
             same = time and int(_clock(time)[:2]) % 12 == own.at.hour % 12 and _clock(time)[3:] == f"{own.at:%M}"  # whether seven is morning or evening, the model often knows better
             time = time if same else f"{own.at:%H:%M}"
             end_time = end_time or (f"{own.until:%H:%M}" if own.until else "")

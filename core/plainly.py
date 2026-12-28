@@ -27,9 +27,63 @@ TERMINAL = re.compile(r"(?:(?:please|ok|okay|hey|corvus|now)[, ]+)*(?:(?:can|cou
 MORE = re.compile(r"\b(?:issues?|pull requests?|commits?|branch|branches|folder|file|code|in vs|and (?:then )?(?!open|show|see)\w+ (?:it|the|my))\b", re.I)
 
 
+_DOING = r"(?:what(?:ever)?|everything|anything) (?:you(?:'re| are|r)?|your) (?:doing|saying)"
+_STOP = rf"(?:stop(?: (?:it|that|this|there|here|now|right (?:now|there)|talking|speaking|answering|please|corvus|for (?:a )?(?:now|moment|second|sec)|{_DOING}|doing (?:that|this|it)))*|that'?s enough)"
+STOPS = re.compile(rf"(?:(?:sorry|no|okay|ok|hey|wait|oh|well|so|and|but|please|just|now|corvus|actually|alright|can you|could you|would you|you can|i said)[, .!]+)*"
+                   rf"{_STOP}(?:[, .!]+(?:{_STOP}|please|thanks|thank you|corvus|now|sorry|okay|ok))*", re.I)
+
+
+def stops(text: str, busy: bool = False) -> bool:
+    """"Sorry, stop that", "just stop what you're doing": the whole sentence only asks to stop. "Stop the music" is an order about something else.
+
+    While an answer is being made, one part of the sentence is enough: "that's not what I meant, stop"."""
+    if busy:
+        return any(stops(p) for p in (text, *re.split(r"[,.!?;]", text)) if p.strip())
+    clean = " ".join(re.sub(r"\b(?:um+|uh+|er+m?)\b[, ]*", "", text.replace("’", "'"), flags=re.I).split()).strip(" .!?,")
+    return bool(STOPS.fullmatch(clean))
+
+
+AGREES = re.compile(r"(?:(?:yes|yeah|yep|ok|okay|sure|great|good|perfect|thanks|thank you|corvus|please|so|and|just|then|can you|could you|you can)[, .!]+)*"
+                    r"(?:do (?:that|it|this)|go ahead(?: and do (?:that|it))?|(?:put|add|write|stick|get) (?:that|it|this)(?: (?:in|down|there|on|to|into|in there|(?:in|on|to|into) (?:my |the )?calendar))?)(?:[, .!]+(?:please|thanks|thank you|corvus|then|now|for me))*", re.I)
+
+
+def agrees(text: str) -> bool:
+    """"Do that", "yeah, put that in": it only points back at what was just said."""
+    return bool(AGREES.fullmatch(" ".join(re.sub(r"\b(?:um+|uh+|er+m?)\b[, ]*", "", text, flags=re.I).split()).strip(" .!?,")))
+
+
+LETTERS = re.compile(r"(?:[,.]? *(?:(?:and |so )?(?:that'?s |it'?s |it is |which is |is )?(?:spelled|spelt|spells|written)(?: out)?(?: like| as)?(?: this| that)?)[,: ]*)?(?<![\w'])(?P<x>(?:[^\W\d_](?:\. ?|, ?|-| )){2,}[^\W\d_])(?![\w'])\.?", re.I)
+
+
+def spelled(text: str) -> str:
+    """"Yohanna Lindvik, spelled J O H A N N E" is Johanne Lindvik. The letters decide how the words nearest before them are written."""
+    m = LETTERS.search(text)
+    if not m:
+        return text
+    word, said = "".join(re.findall(r"[^\W\d_]", m["x"])), bool(re.search(r"\b(?:spelled|spelt|spells|written)\b", m[0], re.I))
+    if len(word) < (3 if said else 5):
+        return text
+    front, words = text[:m.start()].rstrip(" ,."), []
+    words = list(re.finditer(r"[^\W\d_]+", front))[-6:]
+    like = lambda a, b: difflib.SequenceMatcher(None, a.casefold(), b.casefold()).ratio()
+    near = [(like("".join(w[0] for w in words[a:b]), word), words[a:b]) for b in range(1, len(words) + 1) for a in range(max(0, b - 3), b)]
+    best, over = max(near, key=lambda n: n[0], default=(0, []))
+    if best < 0.6 and not said and not re.search(r"\b(?:called|named)$", front, re.I):
+        return text  # "a U S B C cable"
+    if best < 0.6:  # nothing it could be another way to write, so the letters are the word
+        return f"{text[:m.start()].rstrip(' ,') if said else text[:m.start()].rstrip()} {word.capitalize()}{text[m.end():]}".strip()
+    parts, rest = [], word
+    for n, w in enumerate(over):  # the letters are shared out over as many words as were heard
+        left = "".join(x[0] for x in over[n + 1:])
+        cut = max(range(1, len(rest) - len(over) + n + 2), key=lambda c: like(rest[:c], w[0]) * c + like(rest[c:], left) * (len(rest) - c) + (rest[c].casefold() == left[0].casefold())) if left else len(rest)
+        parts.append(rest[:cut].capitalize())
+        rest = rest[cut:]
+    return front[:over[0].start()] + " ".join(parts) + front[over[-1].end():] + text[m.end():]
+
+
 def heard(text: str, waiting: bool = False) -> str:
     """The sentence as it was meant, where the speech program writes one thing in one way each time."""
-    text = re.sub(r"\bC\.? V\b\.?", "CV", text)
+    text = spelled(re.sub(r"\bC\.? V\b\.?", "CV", text))
     text = re.sub(r"\b((?:use|ask|with|try|to) )cloud(?= (?:for (?:this|that|it)|to (?:do|open|answer)|instead|please)\b|\W*$)", r"\1Claude", text, flags=re.I)
     return text if waiting else ANSWERS.sub("", text)
 

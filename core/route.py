@@ -214,6 +214,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
         self.did: set[str] = set()          # what really happened in this turn, to compare an answer with
         self.private, self.number, self.known = False, 0, []  # this turn is marked private, its message, and the facts last spoken of
         self.recorded = 0                   # the message whose work stands in core/record.py already
+        self.day_done = (0, "")             # the message that changed the calendar, and what was said about it
         self.last_did = None                # (the program's own words, when) for the last thing that was done
         self._turn = ("", Reply(""))        # what Claude's tools are used for right now
 
@@ -237,13 +238,13 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
         self.file_ids = tuple(files)
         text = text.strip() or ("What is in this?" if files else "")
         words = cards.plain(CALLED.sub("", text) or text)
-        if words in STOP or cards.plain(text) in STOP:
+        if words in STOP or cards.plain(text) in STOP or plainly.stops(text):
             return self.stop()
         self.stopped = False
         if spoken and english.other_letters(text):  # heard wrong. Not kept, so no model takes up the language
             return Reply("I didn't catch that. Say it once more")
         self.private = bool(private.MARK.search(text)) or calendar.names_private(self.db, text)
-        self.number = said.save(self.db, "you", text, secretly=self.private)
+        earlier, self.number = self.number, said.save(self.db, "you", text, secretly=self.private)
         better.corrected(self.db, text, self.number)
         clock = time.monotonic()
         text = plainly.heard(CALLED.sub("", text) or text, bool(self.waiting))
@@ -252,7 +253,8 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
         draft = truth.draft(text)
         if part:  # nothing is shown or spoken before it has been checked
             self.part = truth.Stream(lambda so_far: part(so_far) if free or english.is_english(so_far) else None, lambda: self.did, draft)
-        reply = self._at_once(text) or self._manner(text) or self._topic(text) or self._figures(text) or self._vault(text) or self._new_project(text) or self._with_files(text, claude) or (self._cloud(self._claude_model(), text) if claude else self._answer(text, spoken))
+        done = self.day_done[1] if earlier and earlier == self.day_done[0] and not self.waiting and not files and plainly.agrees(text) else ""
+        reply = done and Reply(f"That is done already. {done}", made=True) or self._at_once(text) or self._manner(text) or self._topic(text) or self._figures(text) or self._vault(text) or self._new_project(text) or self._with_files(text, claude) or (self._cloud(self._claude_model(), text) if claude else self._answer(text, spoken))
         own = reply.by in (None, "command") or reply.made
         if not free and not own and not english.is_english(reply.text):
             reply.text = self._in_english(reply)
@@ -264,6 +266,8 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
             if self.recorded != self.number:
                 change = record.last_change(self.db)
                 record.write(self.db, reply.text.rstrip("."), why=text, day=change if change > before else 0, secretly=self.private)
+        if done or record.last_change(self.db) > before and not reply.text.rstrip().endswith("?"):
+            self.day_done = (self.number, done or reply.text)
         self._offer_promise(text, reply)
         reply.number = said.save(self.db, "corvus", reply.text, None if reply.by == "command" else reply.by, secretly=self.private or calendar.names_private(self.db, reply.text))
         if not self.stopped:
@@ -1078,6 +1082,7 @@ class Corvus(plainly.Plainly, added.Added, keep.Keep, topics.Topics, figures.Fig
         recall.gone("talk", gone["ids"])
         screen.forget_words(self.db, memory.words(facts[0]["text"] if facts else what))
         self.known, self._turn, self.last_did, self.asked = [], ("", Reply("")), None, ""
+        self.day_done = (0, "")
         self._close_claude()  # its open talk may still know it
         wanted = memory.words(facts[0]["text"] if facts else what)
         notes = [h["title"] for h in index.search(self.db, " ".join(sorted(wanted)), 20) if wanted <= memory.words(self._note_words(h)) and not h["path"].endswith(memory.NOTE)]

@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 from unittest import TestCase, mock
 
-from core import calendar, plainly
+from core import calendar, plainly, route, understand
 from models import catalog
 from tools.free import world
 
@@ -14,6 +14,25 @@ class Heard(TestCase):
         self.assertEqual(plainly.heard("Save it to the cloud for me"), "Save it to the cloud for me")
         self.assertEqual(plainly.heard("Yes it is. Can you play it?"), "Can you play it?")
         self.assertEqual(plainly.heard("Yes. Open it", waiting=True), "Yes. Open it")
+
+    def test_spelled_out(self):
+        for said, meant in (("search for Yohanna Lindvik, that's spelled J O H A N N E, on Google", "search for Johanne Lindvik, on Google"),
+                            ("search up Marta Solbaken spells M A R I T S O L B A K K E N on Google, please", "search up Marit Solbakken on Google, please"),
+                            ("open a file called K V I K K", "open a file called Kvikk"), ("Search for Shawn Miller, spelled S-E-A-N", "Search for Sean Miller")):
+            self.assertEqual(plainly.heard(said), meant)
+        for text in ("I got a B and a C in maths", "the A B C song", "press W A S D to move", "is it a U S B C cable"):
+            self.assertEqual(plainly.heard(text), text)
+
+    def test_only_stop(self):
+        for text in ("Sorry, stop that.", "Okay so just stop what you're doing", "Um, stop please", "No no stop, stop it", "stop whatever you’re doing right now", "Can you stop?"):
+            self.assertTrue(plainly.stops(text), text)
+        for text in ("stop the music", "stop the timer", "stop that song", "don't stop", "stop working on it", "when does it stop", "stop listening for your name", "stop Discord"):
+            self.assertFalse(plainly.stops(text), text)
+
+    def test_stop_while_it_works(self):
+        self.assertTrue(plainly.stops("No, that's not what I meant, stop", busy=True))
+        self.assertFalse(plainly.stops("No, that's not what I meant, stop"))
+        self.assertFalse(plainly.stops("Then stop the music, and open Word", busy=True))
 
     def test_a_part_of_a_title(self):
         self.assertEqual(plainly.without("Easy walk, then swim", {"walk"}), "Swim")
@@ -37,6 +56,48 @@ class Said(TestCase):
         self.assertEqual(self.c.hear("make yourself smaller").show, {"window": "normal"})
         for text in ("How do I make yourself full screen", "make a button yourself that goes full screen", "make the Word window full screen", "never make yourself full screen"):
             self.assertIsNone(self.c._own_window(text), text)
+
+    def test_stop_closes_nothing(self):
+        there = set(self.w.pc.there)
+        self.assertEqual(self.c.hear("Okay so just stop what you're doing").text, "Stopped")
+        self.assertEqual(set(self.w.pc.there), there)
+        self.assertFalse(understand.own({"do": "close program", "what": "Word"}, "just stop all of that for me now", self.c))
+        self.assertTrue(understand.own({"do": "close program", "what": "Discord"}, "stop Discord", self.c))
+
+    def test_no_time_is_made_up(self):
+        day = date.today() + timedelta(9)
+        for text, given, starts in (("I need to go to the library that day, put it in", "14:00", f"{day}"), ("library that day after school, around three", "15:00", f"{day}T15:00")):
+            route.said.save(self.db, "you", text)
+            box = self.c._begin(text, "local:test")
+            box.use("calendar", {"do": "add", "title": text[:12], "day": f"{day}", "time": given})
+            self.assertTrue(any(e["title"] == text[:12] and e["starts"][:16] == starts for e in calendar.between(self.db, day, day)), text)
+
+    def test_do_that(self):
+        """"Do that" after it was done doesn't do it again, on another day."""
+        first = self.c.hear("Library tomorrow at nine").text
+        self.assertIn("Library", first)
+        for text in ("Do that.", "Thank you, Corvus. Do that."):
+            self.assertEqual(self.c.hear(text).text, f"That is done already. {first}")
+        self.assertEqual(sum("Library" in e["title"] for e in calendar.between(self.db, date.today(), date.today() + timedelta(400))), 1)
+
+    def test_do_that_takes_the_day_said_before(self):
+        day = date.today() + timedelta((4 - date.today().weekday() - 1) % 7 + 1)
+        for text in ("I need to go to the library on Friday", "Do that."):
+            route.said.save(self.db, "you", text)
+        box = self.c._begin("Do that.", "local:test")
+        box.use("calendar", {"do": "add", "title": "The library", "day": f"{day + timedelta(1)}", "time": "17:00"})
+        self.assertEqual([e["starts"] for e in calendar.between(self.db, date.today(), date.today() + timedelta(20)) if e["title"] == "The library"], [f"{day}"])
+
+    def test_agrees(self):
+        for text in ("Do that.", "Yeah, put that in", "okay go ahead", "Um, add it to my calendar please"):
+            self.assertTrue(plainly.agrees(text), text)
+        for text in ("do that tomorrow", "put that window away", "don't do that", "add it to my playlist", "do it again"):
+            self.assertFalse(plainly.agrees(text), text)
+
+    def test_any_music_asks_which(self):
+        for text in ("play off my music", "Play off anything inside of liner", "play some of my songs"):
+            self.assertEqual(self.c.hear(text).text, "Which playlist?", text)
+            self.c.waiting = None
 
     def test_the_terminal(self):
         for text in ("open PowerShell", "Open PowerShell in Corvus.", "can you open the terminal", "Please open our PowerShell replica", "start power shell for me", "open up my own terminal inside Corvigilium please"):

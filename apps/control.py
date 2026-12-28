@@ -21,6 +21,10 @@ LANGUAGES = {"english": "en", "norwegian": "no", "norsk": "no", "swedish": "sv",
 
 
 
+IN_IT = r"(?:on|in|inside|from|with)(?: of)?(?: the)? (?:liner|linear)(?: app)?"
+ANY_MUSIC = re.compile(r"(?:(?:some|any|one|all) (?:of )?)?(?:my |the )?(?:own )?(?:music|songs?|playlists?|tunes?)|a (?:song|playlist)|(?:something|anything|whatever)(?: (?:you (?:like|want)|else|good|nice))?", re.I)  # no name was said
+
+
 class Control(PC):
     """Runs the commands of the app cards, including the PC commands it inherits."""
     def __init__(self, programs, media=None, inside=None, machine=None):
@@ -74,7 +78,7 @@ class Control(PC):
 
     # --- Liner ---
 
-    def _liner(self):
+    def _liner(self, by_search=False):
         """Its window with the page loaded. The first look at the page is nearly empty."""
         w = self._window()
 
@@ -85,7 +89,12 @@ class Control(PC):
                 full.press()
                 return False
             return bool(self._saved(w))
-        return w if w and self.pc.wait_for(ready, 15) else None
+        if not w:
+            return None
+        search = lambda: any(x.name == "Search" for x in w.every("field"))
+        if self.pc.wait_for(ready, 5):
+            return w
+        return w if by_search and search() or self.pc.wait_for(lambda: ready() or by_search and search(), 10) else None  # the list on the left may be folded in, and a song can still be looked up
 
     def _saved(self, w):
         """The saved playlists and albums in the list on the left."""
@@ -103,12 +112,14 @@ class Control(PC):
         return names
 
     def _liner_play_playlist(self, name="", artist=""):
-        w = self._liner()
+        name = re.sub(r"^(?:of|off) (?=\w)", "", name, flags=re.I)  # "play off my music", as speech writes it
+        any_music = not name or ANY_MUSIC.fullmatch(re.sub(rf" {IN_IT}$", "", cards.plain(name), flags=re.I))
+        w = self._liner(by_search=not any_music)
         if not w:
             return Result(False, "I can't see Liner's list of playlists. Is it open and signed in?")
         saved = self._saved(w)
-        name, artist = (re.sub(r" (?:on|in|inside|from|with)(?: of)?(?: the)? (?:liner|linear)(?: app)?$", "", x, flags=re.I) for x in (name, artist))
-        if not name or cards.plain(name) in ("music", "my music", "some music", "a playlist", "my playlist", "something"):
+        name, artist = (re.sub(rf" {IN_IT}$", "", x, flags=re.I) for x in (name, artist))
+        if any_music:
             return Result(False, "Which playlist?", list(dict.fromkeys(x.name for x in saved))[:8], waits="name")
         wanted = [name] + ([f"{name} from {artist}", f"{name} by {artist}"] if artist else [])
         for title in wanted:
