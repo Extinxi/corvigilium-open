@@ -113,7 +113,7 @@ steps are the things to do, in their order, one for each thing they want, and no
 {chr(10).join(f'- "{name}"' + (f" ({', '.join(f.rstrip('?') + (' if they say it' if f.endswith('?') else '') for f in fields)})" if fields else "") + (f": {about}" if about else "") for name, (_, _, fields, about) in STEPS.items())}
 A file has to be the very one they mean. If they say "the French essay" and only a history essay is there, write "{NONE}".
 {chr(10).join(f'- "{name}" (what): {about}' for name, about in JOBS.items())}
-- "{OTHER}" (what): for all that no step above does fully: writing texts, changing what a file says, many files at once, a file that isn't in the list of files, questions inside an order, making things, other settings. what says it in their own words. A step that is only nearly right is wrong: then take this one.
+- "{OTHER}" (what): for all that no step above does fully: writing texts, changing what a file says, many files at once, a file that isn't in the list of files, questions inside an order, finding a detail such as a phone number and copying it, making things, other settings. what says it in their own words. A step that is only nearly right is wrong: then take this one.
 
 day, time and end_time: in the words they used, and never worked out. Another program knows the calendar and the clock. Such as day "friday", "the 14th", "in two weeks", and time "ten to four", "half past six in the evening", "two hours later", end_time "seven" or "for 40 minutes". A holiday stands as its name.
 
@@ -394,8 +394,8 @@ def own(step: dict, text: str, corvus) -> bool:
         words = set(re.findall(r"[^\W\d_]{3,}", stem.rpartition(".")[0].casefold())) or {stem.casefold()}
         if "*" in path or not any(w[:5] in text.casefold() for w in words - COMMON or words | {stem.rpartition(".")[2].casefold()}):
             return False  # it has to be a file that was named
-        if name == "add line to text file" and OFF.search(text):
-            return False  # "take cheese off the list" isn't adding it
+        if name == "add line to text file" and (OFF.search(text) or re.search(r"\bcop(?:y|ied)\b", text, re.I) and not re.search(r"\b(?:add|put|write|append|paste|note|stick|insert)\b", text, re.I)):
+            return False  # "take cheese off the list" isn't adding it, and neither is "copy Ola's birthday"
         if name == "open file" and WORK.search(text) and not re.search(r"\b(?:open|show|play|watch|look at|pull up|bring up|see|view)\b", text, re.I):
             return False  # "make the picture smaller" isn't done by opening it
         return name != "add line to text file" or path.casefold().endswith((".txt", ".md")) and set(re.findall(r"\w+", what.casefold())) <= given

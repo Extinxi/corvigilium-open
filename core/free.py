@@ -24,6 +24,8 @@ _VERB = (r"(?:turn(?! out)|set|make|put|play|pause|stop|start|open|close|move|de
 ORDERS = re.compile(rf"(?:\b(?:can|could|will|would) (?:you|u)(?: please| just)? {_VERB}\b|(?:^|[.!?;:,]\s*|\band (?:then )?|\bthen |\bplease |\bso |\bjust |^(?:in|on|for) [\w' ]{{2,30}}? )(?:please )?{_VERB}\b)", re.I)
 
 MINE = re.compile(r"\b(?:my|mine|i|me|pc|computer|disk|disc|drive|folder|files?|calendar|notes?|downloads|desktop|documents|pictures|screen|programs?|memory)\b", re.I)  # a fact about the owner or the PC, that nobody can know without looking
+PAST = re.compile(r"\b(?:did|was|were|how much|when (?:is|does|do|are)|which)\b", re.I)  # "what did the keyboard cost"
+OF_ONE = re.compile(r"\b[^\W\d_]+['’]s (?:\w+ )?(?:number|phone|address|e-?mail|birthday|name|code|price|size|date)\b", re.I)  # "copy Kari's phone number"
 
 RULES = """You are Corvus, the owner's own assistant, and you work on their Windows PC with the tools you see. Answer in plain English, short, without headings or tables.
 
@@ -423,6 +425,8 @@ class Free:
             hits = hits if own else []
         about = "\n".join(a for a in (self._about(p, 700) for p in named[:2]) if a)
         given = "\n".join([about] * bool(about) + ([f"Found in the notes and earlier talk, and maybe useful. Answer from it when the answer is there, and read a note further when only its beginning fits:\n{recall.as_text(hits)}"] if hits else []))
+        if not hits and not at_screen and not draft and (question and (MINE.search(text) or PAST.search(text)) or OF_ONE.search(text)) and (lines := box.in_files(text)):
+            given = f"{given}\nMaybe useful, from the owner's own files. Answer from it when it is there, and say that you don't know when it isn't. {lines}".strip()
         front = self._in_front(text)
         if self.file_text:
             given, box.outside, box.private = f"The owner added this to the message:\n{self.file_text}", True, True
@@ -478,9 +482,9 @@ class Free:
                 nudged.append("open")
                 return f"You found the file, but you haven't opened it, so you can't know what is in it. Use read_file, then answer: {text}"
             failed = box.failed()
-            if re.search(r"\bclipboard\b|\bcopy\b.*\bpaste\b", text, re.I) and not question and not box.done and _gives_up(words) and "clip" not in nudged and any(ok and n in ("read_file", "notes") for n, _, ok, _ in box.calls):
+            if tools.for_clipboard(text) and not question and not box.done and "clip" not in nudged and (box.seen or any(ok and n in ("read_file", "notes") for n, _, ok, _ in box.calls)):
                 nudged.append("clip")
-                return "There is a tool for that: pc with do=put text on the clipboard and the text in value. Use it now with what you found."
+                return "There is a tool for that: pc with do=put text on the clipboard and the text in value. Use it now with what you found, also when it looks short or odd to you: The owner knows what stands there. If it isn't there, say so."
             unread = not any(n in ("find_files", "read_file") for n, *_ in box.calls) and re.search(r"\b(?:lists?|files?|sheet|budget|documents?)\b", text, re.I)  # it looked, but not at the files
             if (words.rstrip().endswith("?") or _LOST.search(words)) and not draft and "look" not in nudged and not box.done and (unread or not any(ok for n, _, ok, _ in box.calls if n != "notes")) and (unread or box._said_folders() or re.search(r"\b(?:playing|song|music|windows?|open|running|file|folder|screen|program|app|volume|brightness|vpn|calendar|downloads?|desktop|number|address)\b", text, re.I)):
                 nudged.append("look")
