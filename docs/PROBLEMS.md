@@ -30,6 +30,7 @@ Numbers are from one ordinary gaming PC and small tests.
 | Problem | Cause | Solution |
 | --- | --- | --- |
 | The app ended by itself twice in one night, both times while it spoke | Not proven. The microphone and the voice could open and close the sound device at the same moment, and the sound library doesn't guard against that | One at a time at the sound device, and `faults.log` names the place if it happens again |
+| The app ended once more, without speaking | The writer of `faults.log` listed every thread while the others ran on, and that made the writer itself fault. It was also told about thousands of harmless faults in other programs, which hid the real ones | `core/faults.py` writes down only the thread with the fault, and takes out what was dealt with. A test does the same thing on purpose: the old way failed three of three times, the new way none |
 | Own names came out wrong, also as two words | The speech model doesn't know them | Names from the project list are matched by sound, also across two words, and never inside ordinary sentences |
 | Silence before a spoken answer | It waited for the whole text | It begins at the first natural pause while the rest is written |
 

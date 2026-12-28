@@ -24,7 +24,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from core import better, db, engine, paths, record, starter
+from core import better, db, engine, faults, paths, record, starter
 from ui.bridge import Bridge
 
 TITLE = "Corvigilium"
@@ -341,18 +341,6 @@ def wait_for(process):
         kernel32.CloseHandle(ctypes.c_void_p(handle))
 
 
-def trace():
-    """When the program ends by a fault in its memory, this writes where each thread was. Only names of files and functions, no words."""
-    import faulthandler
-    place = paths.data_dir() / "faults.log"
-    with suppress(OSError, RuntimeError):
-        if place.exists() and place.stat().st_size > 300_000:
-            place.write_bytes(place.read_bytes()[-100_000:])
-        trace.file = place.open("a", encoding="utf-8")
-        print(f"\n--- started {time.strftime('%Y-%m-%d %H:%M:%S')}", file=trace.file, flush=True)
-        faulthandler.enable(trace.file, all_threads=True)
-
-
 def main(arguments):
     checking = arguments[:1] == ["--check"]
     if arguments[:1] == ["--after"]:
@@ -389,7 +377,7 @@ def main(arguments):
         if not hidden:
             come_back.set()
         return 0
-    trace()
+    faults.start()
     import webview
 
     from apps.run import Programs

@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from models import catalog, claude, ollama
 
-from . import backup, better, calendar, checkup, db, documents, guard, helps, jobs, orders, own, paths, recall, record, registry, screen, shared, tasks, team, watch, worker
+from . import backup, better, calendar, checkup, db, documents, faults, guard, helps, jobs, orders, own, paths, recall, record, registry, screen, shared, tasks, team, watch, worker
 
 LOOK = 2            # seconds between looks at the vaults
 BEAT = 5            # seconds between the signs of life of running jobs
@@ -119,6 +119,7 @@ class Engine:
         self._part("checkup", lambda: self._checkup(base))
         self._part("daily copy", lambda: self._daily(base))
         self._part("jobs", lambda: self._jobs(base))
+        self._part("faults", faults.tidy)
         self._part("helps", lambda: self.helper and self.helper.round(base, shared.local_only(base)))
         self._part("tasks", lambda: self.tasks and not self.halted and self.tasks.round(base))
 
